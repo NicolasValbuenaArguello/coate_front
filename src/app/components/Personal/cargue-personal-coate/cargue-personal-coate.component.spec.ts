@@ -3,15 +3,15 @@ import { of } from 'rxjs';
 
 import { PermisoService } from '../../../services/permiso.service';
 import { PersonalNovedadesService } from '../../../services/personal-novedades.service';
-import { PersonalNovedadesComponent } from './excel-upload.component';
+import { CarguePersonalCoateComponent } from './cargue-personal-coate.component';
 
-describe('PersonalNovedadesComponent', () => {
-  let component: PersonalNovedadesComponent;
-  let fixture: ComponentFixture<PersonalNovedadesComponent>;
+describe('CarguePersonalCoateComponent', () => {
+  let component: CarguePersonalCoateComponent;
+  let fixture: ComponentFixture<CarguePersonalCoateComponent>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [PersonalNovedadesComponent],
+      imports: [CarguePersonalCoateComponent],
       providers: [
         {
           provide: PermisoService,
@@ -37,7 +37,7 @@ describe('PersonalNovedadesComponent', () => {
       ]
     }).compileComponents();
 
-    fixture = TestBed.createComponent(PersonalNovedadesComponent);
+    fixture = TestBed.createComponent(CarguePersonalCoateComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });

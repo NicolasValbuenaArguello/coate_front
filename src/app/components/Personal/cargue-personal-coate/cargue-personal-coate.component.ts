@@ -22,13 +22,13 @@ interface FotoSeleccionada {
 }
 
 @Component({
-  selector: 'app-personal-novedades',
+  selector: 'app-cargue-personal-coate',
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, FormsModule],
-  templateUrl: './excel-upload.component.html',
-  styleUrls: ['./excel-upload.component.css']
+  templateUrl: './cargue-personal-coate.component.html',
+  styleUrls: ['./cargue-personal-coate.component.css']
 })
-export class PersonalNovedadesComponent implements OnInit {
+export class CarguePersonalCoateComponent implements OnInit {
   private readonly rutaPersonal = '/personal/cargue';
   private readonly fb = inject(FormBuilder);
 
@@ -251,12 +251,12 @@ export class PersonalNovedadesComponent implements OnInit {
     this.personalNovedadesService.crearPersonalNovedad(formData).subscribe({
       next: () => {
         this.guardando = false;
-        this.mensaje = 'Registro de personal guardado correctamente.';
+        this.mensaje = 'Cargue de personal Coate guardado correctamente.';
         this.resetFormulario();
       },
       error: () => {
         this.guardando = false;
-        this.errorGuardado = 'No se pudo guardar el registro. Verifique el contrato del endpoint /api/personal-novedades.';
+        this.errorGuardado = 'No se pudo guardar el cargue. Verifique el contrato del endpoint /api/personal-novedades.';
       }
     });
   }

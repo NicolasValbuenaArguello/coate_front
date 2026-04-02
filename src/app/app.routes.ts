@@ -1,10 +1,12 @@
 import { Routes } from '@angular/router';
 
 import { DashboardPersonalComponent } from './components/Personal/dashboard-personal/dashboard-personal.component';
-import { PersonalNovedadesComponent } from './components/Personal/excel-upload/excel-upload.component';
-import { AreasSubareasComponent } from './components/areas/areas-subareas/areas-subareas.component';
+import { CarguePersonalCoateComponent } from './components/Personal/cargue-personal-coate/cargue-personal-coate.component';
+import { AreasSubareasComponent } from './components/configuracion/areas-subareas/areas-subareas.component';
+import { ConfiguracionGeneralComponent } from './components/configuracion/configuracion-general/configuracion-general.component';
+import { CreacionCarpetasComponent } from './components/configuracion/configuracion-general/creacion-carpetas/creacion-carpetas.component';
 import { DashboardComponent } from './components/dashboard/dashboard.component';
-import { UnidadesComponent } from './components/configuracion/unidades/unidades.component';
+import { UnidadesComponent } from './components/configuracion/configuracion-general/unidades/unidades.component';
 import { LoginComponent } from './components/login/login.component';
 import { NosotrosComponent } from './components/nosotros/nosotros.component';
 import { PlaceholderPageComponent } from './components/placeholder-page/placeholder-page.component';
@@ -30,11 +32,23 @@ export const routes: Routes = [
       { path: 'usuarios/listado', component: UsuariosComponent },
 
       // PERSONAL
-      { path: 'personal/cargue', component: PersonalNovedadesComponent },
+      { path: 'personal/cargue', component: CarguePersonalCoateComponent },
       { path: 'personal/dashboard', component: DashboardPersonalComponent },
 
-      // AREAS
-      { path: 'areas/subareas', component: AreasSubareasComponent },
+      // CONFIGURACION
+      { path: 'areas/subareas', redirectTo: 'configuracion/general/areas-subareas', pathMatch: 'full' },
+      { path: 'configuracion', redirectTo: 'configuracion/general', pathMatch: 'full' },
+      { path: 'configuracion/configuracion', redirectTo: 'configuracion/general', pathMatch: 'full' },
+      {
+        path: 'configuracion/general',
+        component: ConfiguracionGeneralComponent,
+        children: [
+          { path: '', redirectTo: 'areas-subareas', pathMatch: 'full' },
+          { path: 'areas-subareas', component: AreasSubareasComponent },
+          { path: 'unidades', component: UnidadesComponent },
+          { path: 'creacion-carpetas', component: CreacionCarpetasComponent }
+        ]
+      },
 
       // ORDENES
       { path: 'ordenes/crear', component: DashboardComponent },
@@ -67,7 +81,6 @@ export const routes: Routes = [
       },
 
       { path: 'reportes', component: DashboardComponent },
-      { path: 'configuracion', component: DashboardComponent },
 
       // PROYECTOS
       {
@@ -112,14 +125,6 @@ export const routes: Routes = [
           description: 'Modulo de foro'
         }
       },
-      {
-        path: 'configuracion/configuracion',
-        component: UnidadesComponent,
-        data: {
-          title: 'Configuracion',
-          description: 'Modulo de configuracion'
-        }
-      }
     ]
   },
   { path: '**', redirectTo: '' }

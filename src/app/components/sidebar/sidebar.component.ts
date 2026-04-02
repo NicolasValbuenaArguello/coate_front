@@ -56,7 +56,7 @@ export class SidebarComponent implements OnInit {
       },
       {
         label: 'Usuarios',
-        icon: '👤',
+        icon: '👥',
         children: [
           {
             label: 'Usuarios Ingreso',
@@ -75,25 +75,14 @@ export class SidebarComponent implements OnInit {
         icon: '🪖',
         children: [
           {
-            label: 'Cargue Personal',
+            label: 'Cargue de Personal Coate',
             route: '/personal/cargue',
-            description: 'Carga masiva de novedades de personal'
+            description: 'Modulo de cargue y gestion de personal Coate'
           },
           {
             label: 'Dashboard Personal',
             route: '/personal/dashboard',
             description: 'Panel de estadisticas de personal'
-          }
-        ]
-      },
-      {
-        label: 'Areas',
-        icon: '🗂️',
-        children: [
-          {
-            label: 'Areas',
-            route: '/areas/subareas',
-            description: 'Gestion de areas y subareas'
           }
         ]
       },
@@ -171,9 +160,9 @@ export class SidebarComponent implements OnInit {
         icon: '⚙️',
         children: [
           {
-            label: 'Configuracion',
-            route: '/configuracion/configuracion',
-            description: 'Modulo de configuracion'
+            label: 'Configuracion General',
+            route: '/configuracion/general',
+            description: 'Centro de configuracion con areas, unidades y carpetas'
           }
         ]
       }

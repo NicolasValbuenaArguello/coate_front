@@ -1,0 +1,29 @@
+<section class="config-shell">
+  <header class="config-hero">
+    <div class="hero-copy">
+      <span class="eyebrow">Configuracion Central</span>
+      <h1>Configuracion General</h1>
+      <p>
+        Centralice la administracion del sistema en una sola vista, con acceso organizado a las
+        estructuras maestras que soportan la operacion.
+      </p>
+    </div>
+  </header>
+
+  <nav class="config-nav" aria-label="Submenu de configuracion general">
+    <a
+      *ngFor="let item of items"
+      class="config-link"
+      [routerLink]="item.route"
+      routerLinkActive="config-link-active"
+    >
+      <span class="config-link-icon" aria-hidden="true">{{ item.icon }}</span>
+      <strong>{{ item.label }}</strong>
+      <span>{{ item.description }}</span>
+    </a>
+  </nav>
+
+  <section class="config-content">
+    <router-outlet></router-outlet>
+  </section>
+</section>

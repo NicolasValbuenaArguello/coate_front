@@ -65,7 +65,7 @@
                 title="Editar area"
                 (click)="editarArea(area); $event.stopPropagation()"
               >
-                ✏️
+                &#9998;
               </button>
             </div>
           </div>
@@ -108,7 +108,7 @@
               title="Editar subarea"
               (click)="editarSubarea(subarea)"
             >
-              ✏️
+              &#9998;
             </button>
           </div>
         </div>
@@ -138,7 +138,7 @@
           <p>{{ descripcionModal }}</p>
         </div>
 
-        <button type="button" class="close-btn" (click)="cerrarModal()">×</button>
+        <button type="button" class="close-btn" (click)="cerrarModal()">&times;</button>
       </div>
 
       <form class="modal-form" (ngSubmit)="guardar()">
