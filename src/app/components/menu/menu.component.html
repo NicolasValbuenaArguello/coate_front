@@ -1,0 +1,63 @@
+<nav class="menu-horizontal shadow-lg">
+  <div class="menu-logo" routerLink="/">COATE</div>
+
+  <ul class="menu-items">
+    <li>
+      <button *ngIf="isAuthenticated" type="button" class="menu-action" (click)="logout()">
+        Salir
+      </button>
+      <a *ngIf="!isAuthenticated" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+        Inicio
+      </a>
+    </li>
+
+    <li>
+      <button type="button" class="menu-action" (click)="abrirNosotros()">
+        Nosotros
+      </button>
+    </li>
+
+  </ul>
+</nav>
+
+<div class="nosotros-modal-overlay" *ngIf="showNosotrosModal" (click)="cerrarNosotros()">
+  <div class="nosotros-modal" (click)="$event.stopPropagation()">
+    <button type="button" class="nosotros-close" (click)="cerrarNosotros()" aria-label="Cerrar ventana de nosotros">
+      ×
+    </button>
+
+    <h2>Nosotros</h2>
+
+    <p class="descripcion">
+      <strong>COATE</strong> es el Centro Operativo para el Analisis Tecnologico y la Ejecucion de Proyectos,
+      orientado al análisis estratégico, la gestión de información y el apoyo
+      a la toma de decisiones mediante tecnología y análisis avanzado.
+    </p>
+
+    <div class="bloques-info">
+      <div class="bloque">
+        <h4>Misión</h4>
+        <p>
+          Proveer información oportuna, confiable y analítica que fortalezca
+          la planeación, coordinación y respuesta institucional.
+        </p>
+      </div>
+
+      <div class="bloque">
+        <h4>Visión</h4>
+        <p>
+          Consolidarnos como un referente nacional en análisis territorial,
+          inteligencia estratégica y soporte tecnológico.
+        </p>
+      </div>
+
+      <div class="bloque">
+        <h4>Contacto</h4>
+        <p>
+          contacto&#64;coate.gov.co<br>
+          (+57) 000 000 0000
+        </p>
+      </div>
+    </div>
+  </div>
+</div>

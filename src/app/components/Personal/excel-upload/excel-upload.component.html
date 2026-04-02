@@ -1,0 +1,414 @@
+<section class="personal-shell">
+  <header class="hero-panel">
+    <div class="hero-copy">
+      <span class="eyebrow">Registro operacional</span>
+      <h1>Personal Novedades</h1>
+      <p>
+        Registre novedades de personal sobre la nueva estructura consolidada, administre catálogos auxiliares y
+        adjunte relaciones complementarias como hijos, fotos y cursos de combate.
+      </p>
+    </div>
+
+    <div class="hero-actions">
+      <button type="button" class="btn btn-secondary" (click)="abrirModal('curso')">
+        + Curso
+      </button>
+      <button type="button" class="btn btn-secondary" (click)="abrirModal('hijo')">
+        + Hijo
+      </button>
+      <button type="button" class="btn btn-secondary" (click)="abrirModal('fotos')">
+        + Fotos
+      </button>
+      <button
+        type="button"
+        class="btn btn-ghost"
+        (click)="abrirRegistros()"
+        [disabled]="!puedeVerRegistrosPersonal"
+      >
+        Ver registros
+      </button>
+    </div>
+  </header>
+
+  <div class="state-banner loading" *ngIf="cargandoCatalogos">
+    Cargando catálogos del formulario...
+  </div>
+
+  <div class="state-banner error" *ngIf="errorCatalogos">
+    {{ errorCatalogos }}
+  </div>
+
+  <form class="dashboard-grid" [formGroup]="form" (ngSubmit)="guardarPersonal()">
+    <article class="glass-card">
+      <div class="card-header">
+        <div>
+          <span class="section-kicker">Datos principales</span>
+          <h2>Identificación base</h2>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <label class="field">
+          <span>Grado</span>
+          <select formControlName="id_grado">
+            <option value="">Seleccione</option>
+            <option *ngFor="let grado of grados; trackBy: trackById" [value]="grado.id">
+              {{ grado.abreviatura || grado.nombre }} - {{ grado.nombre }}
+            </option>
+          </select>
+        </label>
+
+        <label class="field field-span-2">
+          <span>Apellidos y nombres</span>
+          <input type="text" formControlName="apellidos_nombres" />
+        </label>
+
+        <label class="field">
+          <span>Cédula</span>
+          <input type="number" formControlName="cc" />
+        </label>
+
+        <label class="field">
+          <span>Relación de mando</span>
+          <select formControlName="relacion_mando">
+            <option value="">Seleccione</option>
+            <option *ngFor="let item of relacionMandoOpciones" [value]="item">{{ item }}</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Ciclo</span>
+          <input type="text" formControlName="ciclo" />
+        </label>
+
+        <label class="field">
+          <span>Actividad</span>
+          <input type="text" formControlName="actividad" />
+        </label>
+
+        <label class="field">
+          <span>Ubicación</span>
+          <input type="text" formControlName="ubicacion" />
+        </label>
+
+        <label class="field field-span-2">
+          <span>Cargo o especialidad</span>
+          <input type="text" formControlName="cargo_especialidad" />
+        </label>
+      </div>
+    </article>
+
+    <article class="glass-card">
+      <div class="card-header">
+        <div>
+          <span class="section-kicker">Contacto y salud</span>
+          <h2>Información complementaria</h2>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <label class="field">
+          <span>Sexo</span>
+          <select formControlName="sexo">
+            <option value="">Seleccione</option>
+            <option *ngFor="let item of sexoOpciones" [value]="item">{{ item }}</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Teléfono</span>
+          <input type="text" formControlName="telefono" inputmode="numeric" />
+        </label>
+
+        <label class="field">
+          <span>RH</span>
+          <select formControlName="rh">
+            <option value="">Seleccione</option>
+            <option *ngFor="let item of rhOpciones" [value]="item">{{ item }}</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Contacto de emergencia</span>
+          <input type="text" formControlName="contacto_emergencia" />
+        </label>
+
+        <label class="field">
+          <span>Teléfono emergencia</span>
+          <input type="text" formControlName="telefono_emergencia" inputmode="numeric" />
+        </label>
+
+        <label class="field">
+          <span>Parentesco</span>
+          <input type="text" formControlName="parentesco" />
+        </label>
+
+        <label class="field">
+          <span>Estado civil</span>
+          <select formControlName="estado_civil">
+            <option value="">Seleccione</option>
+            <option *ngFor="let item of estadoCivilOpciones" [value]="item">{{ item }}</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Escolaridad</span>
+          <select formControlName="escolaridad">
+            <option value="">Seleccione</option>
+            <option *ngFor="let item of escolaridadOpciones" [value]="item">{{ item }}</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Correo personal</span>
+          <input type="email" formControlName="correo_personal" />
+        </label>
+
+        <label class="field">
+          <span>Correo institucional</span>
+          <input type="email" formControlName="correo_institucional" />
+        </label>
+
+        <label class="field">
+          <span>Actitud psicofísica</span>
+          <select formControlName="actitud_psicofisica">
+            <option value="">Seleccione</option>
+            <option *ngFor="let item of actitudOpciones" [value]="item">{{ item }}</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Porcentaje discapacidad</span>
+          <input type="number" formControlName="porcentaje_discapacidad" min="0" max="100" step="0.01" />
+        </label>
+      </div>
+    </article>
+
+    <article class="glass-card">
+      <div class="card-header">
+        <div>
+          <span class="section-kicker">Novedad y unidad</span>
+          <h2>Contexto de la novedad</h2>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <label class="field">
+          <span>Fecha inicio novedad</span>
+          <input type="date" formControlName="fecha_inicio_novedad" />
+        </label>
+
+        <label class="field">
+          <span>Fecha término novedad</span>
+          <input type="date" formControlName="fecha_termino_novedad" />
+        </label>
+      </div>
+    </article>
+
+    <article class="glass-card">
+      <div class="card-header">
+        <div>
+          <span class="section-kicker">Relaciones auxiliares</span>
+          <h2>Hijos, cursos y fotos</h2>
+        </div>
+      </div>
+
+      <div class="summary-grid">
+        <div class="summary-card">
+          <strong>{{ cursosSeleccionados.length }}</strong>
+          <span>Cursos relacionados</span>
+        </div>
+        <div class="summary-card">
+          <strong>{{ totalHijos }}</strong>
+          <span>Hijos registrados</span>
+        </div>
+        <div class="summary-card">
+          <strong>{{ totalFotos }}</strong>
+          <span>Fotos adjuntas</span>
+        </div>
+      </div>
+
+      <div class="chip-group" *ngIf="cursosSeleccionados.length">
+        <button
+          type="button"
+          class="chip"
+          *ngFor="let curso of cursosSeleccionados; trackBy: trackById"
+          (click)="removerCurso(curso.id)"
+        >
+          {{ curso.nombre }} ×
+        </button>
+      </div>
+
+      <div class="child-list" *ngIf="hijosRegistrados.length">
+        <div class="child-row" *ngFor="let hijo of hijosRegistrados; let i = index">
+          <div>
+            <strong>{{ hijo.nombre_completo }}</strong>
+            <p>{{ hijo.fecha_nacimiento }} | {{ hijo.grado_estudio || 'Sin grado de estudio' }}</p>
+          </div>
+          <button type="button" class="icon-btn" (click)="removerHijo(i)">×</button>
+        </div>
+      </div>
+
+      <div class="photo-grid" *ngIf="fotosSeleccionadas.length">
+        <figure class="photo-card" *ngFor="let foto of fotosSeleccionadas; let i = index">
+          <img [src]="foto.previewUrl" [alt]="foto.archivo.name" />
+          <figcaption>{{ foto.archivo.name }}</figcaption>
+          <button type="button" class="icon-btn remove-photo" (click)="removerFoto(i)">×</button>
+        </figure>
+      </div>
+    </article>
+
+    <div class="form-actions">
+      <div class="state-banner error compact" *ngIf="errorGuardado">
+        {{ errorGuardado }}
+      </div>
+      <div class="state-banner success compact" *ngIf="mensaje">
+        {{ mensaje }}
+      </div>
+
+      <button type="submit" class="btn btn-primary" [disabled]="guardando || !puedeCrearPersonal">
+        {{ guardando ? 'Guardando...' : 'Guardar novedad' }}
+      </button>
+    </div>
+  </form>
+</section>
+
+<div class="modal-backdrop" *ngIf="modalActivo" (click)="cerrarModal()">
+  <div class="modal-glass" [class.modal-wide]="modalActivo === 'registros' || modalActivo === 'fotos'" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <span class="section-kicker">Ventana emergente</span>
+        <h3 *ngIf="modalActivo === 'grado'">Nuevo grado</h3>
+        <h3 *ngIf="modalActivo === 'unidad'">Nueva unidad</h3>
+        <h3 *ngIf="modalActivo === 'curso'">Nuevo curso de combate</h3>
+        <h3 *ngIf="modalActivo === 'hijo'">Registrar hijo</h3>
+        <h3 *ngIf="modalActivo === 'fotos'">Adjuntar fotos</h3>
+        <h3 *ngIf="modalActivo === 'registros'">Registros de personal</h3>
+      </div>
+
+      <button type="button" class="close-btn" (click)="cerrarModal()">×</button>
+    </div>
+
+    <div class="modal-body" *ngIf="modalActivo === 'curso'">
+      <form class="modal-form" [formGroup]="cursoForm" (ngSubmit)="guardarCursoCatalogo()">
+        <label class="field">
+          <span>Nombre</span>
+          <input type="text" formControlName="nombre" />
+        </label>
+
+        <label class="field">
+          <span>Descripción</span>
+          <textarea formControlName="descripcion" rows="4"></textarea>
+        </label>
+
+        <div class="field">
+          <span>Agregar desde catálogo al registro actual</span>
+          <select #cursoSelect (change)="agregarCursoSeleccionado(cursoSelect.value); cursoSelect.value = ''">
+            <option value="">Seleccione un curso</option>
+            <option *ngFor="let curso of cursosCatalogo; trackBy: trackById" [value]="curso.id">
+              {{ curso.nombre }}
+            </option>
+          </select>
+        </div>
+
+        <div class="modal-error" *ngIf="errorModal">{{ errorModal }}</div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" (click)="cerrarModal()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar curso</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="modal-body" *ngIf="modalActivo === 'hijo'">
+      <form class="modal-form" [formGroup]="hijoForm" (ngSubmit)="guardarHijo()">
+        <label class="field">
+          <span>Nombre completo</span>
+          <input type="text" formControlName="nombre_completo" />
+        </label>
+
+        <label class="field">
+          <span>Fecha nacimiento</span>
+          <input type="date" formControlName="fecha_nacimiento" />
+        </label>
+
+        <label class="field">
+          <span>Grado estudio</span>
+          <input type="text" formControlName="grado_estudio" />
+        </label>
+
+        <label class="field">
+          <span>Edad</span>
+          <input type="number" formControlName="edad" />
+        </label>
+
+        <div class="modal-error" *ngIf="errorModal">{{ errorModal }}</div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" (click)="cerrarModal()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Agregar hijo</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="modal-body" *ngIf="modalActivo === 'fotos'">
+      <div class="upload-panel">
+        <label class="upload-drop">
+          <input type="file" multiple accept="image/*" (change)="onFotosSeleccionadas($event)" />
+          <span>Seleccione una o varias fotos</span>
+        </label>
+      </div>
+
+      <div class="photo-grid" *ngIf="fotosSeleccionadas.length; else emptyPhotos">
+        <figure class="photo-card" *ngFor="let foto of fotosSeleccionadas; let i = index">
+          <img [src]="foto.previewUrl" [alt]="foto.archivo.name" />
+          <figcaption>{{ foto.archivo.name }}</figcaption>
+          <button type="button" class="icon-btn remove-photo" (click)="removerFoto(i)">×</button>
+        </figure>
+      </div>
+
+      <ng-template #emptyPhotos>
+        <div class="empty-state compact-empty">
+          <strong>No hay fotos cargadas</strong>
+          <p>Puede adjuntar una sola imagen o varias para el mismo registro.</p>
+        </div>
+      </ng-template>
+    </div>
+
+    <div class="modal-body" *ngIf="modalActivo === 'registros'">
+      <div class="state-banner loading" *ngIf="cargandoRegistros">
+        Cargando registros de personal...
+      </div>
+
+      <div class="modal-error" *ngIf="!cargandoRegistros && errorModal">{{ errorModal }}</div>
+
+      <div class="table-shell" *ngIf="!cargandoRegistros && !errorModal">
+        <table>
+          <thead>
+            <tr>
+              <th>Grado</th>
+              <th>Apellidos y nombres</th>
+              <th>CC</th>
+              <th>Nivel unidad</th>
+              <th>Unidad</th>
+              <th>Fecha creación</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let item of registrosPersonal; trackBy: trackById">
+              <td>{{ item.grado }}</td>
+              <td>{{ item.apellidos_nombres }}</td>
+              <td>{{ item.cc }}</td>
+              <td>{{ item.nivel_unidad }}</td>
+              <td>{{ item.unidad_usuario }}</td>
+              <td>{{ item.fecha_creacion }}</td>
+            </tr>
+            <tr *ngIf="registrosPersonal.length === 0">
+              <td colspan="6" class="empty-cell">No hay registros para mostrar.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>

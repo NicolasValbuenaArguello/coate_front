@@ -1,0 +1,156 @@
+<app-menu></app-menu>
+
+<div class="contenido-central">
+  <section class="hero-login">
+    <div class="intro-panel">
+      <div class="hero-glow hero-glow-left"></div>
+      <div class="hero-glow hero-glow-right"></div>
+
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <div class="titulo-sistema">
+            <span class="kicker">Plataforma de mando y control</span>
+            <h1>COATE</h1>
+            <p class="subtitle">Comando de Apoyo Tecnológico del Ejército Nacional</p>
+          </div>
+
+          <div class="intro-copy">
+            <p class="lead">
+              Plataforma de control para el Programa Estratégico en Ciencia y Tecnología, orientada a contribuir con la
+              creación, fortalecimiento, proyección y modernización de las capacidades científicas y tecnológicas del
+              Ejército Nacional, facilitando la gestión, el seguimiento y la toma de decisiones estratégicas en el
+              desarrollo e implementación de iniciativas innovadoras.
+            </p>
+
+            <div class="login-entry">
+              <span>Acceda al entorno institucional y continúe su gestión.</span>
+              <button type="button" class="login-trigger" (click)="abrirLogin()">Iniciar sesión</button>
+            </div>
+
+            <div class="tech-tags" aria-label="Capacidades técnicas">
+              <span class="tag-item" *ngFor="let capacidad of capacidades">{{ capacidad }}</span>
+            </div>
+          </div>
+        </div>
+
+        <section class="carousel-panel hero-carousel" aria-label="Líneas estratégicas de desarrollo" tabindex="0"
+          (keydown.arrowleft)="tarjetaAnterior()" (keydown.arrowright)="tarjetaSiguiente()">
+          <div class="carousel-header">
+            <div>
+              <span class="section-kicker">Capacidades estratégicas</span>
+
+            </div>
+
+            <div class="carousel-controls">
+              <button type="button" class="carousel-btn" (click)="tarjetaAnterior()" [disabled]="activeCardIndex === 0"
+                aria-label="Ver tarjetas anteriores">
+                &#10094;
+              </button>
+              <button type="button" class="carousel-btn" (click)="tarjetaSiguiente()"
+                [disabled]="activeCardIndex === maxCardIndex" aria-label="Ver tarjetas siguientes">
+                &#10095;
+              </button>
+            </div>
+          </div>
+
+          <div class="carousel-window">
+            <div class="carousel-manual" [style.transform]="trackTransform">
+              <div class="carousel-track" (touchstart)="onTouchStart($event)" (touchend)="onTouchEnd($event)">
+                <article class="info-card" *ngFor="let card of infoCards; let i = index"
+                  [class.focused]="i === activeCardIndex">
+                  <div class="card-top">
+                    <span class="info-label">{{ card.accent }}</span>
+                    <span class="card-index">0{{ i + 1 }}</span>
+                  </div>
+                  <h3>{{ card.title }}</h3>
+                  <ul>
+                    <li *ngFor="let detail of card.details">{{ detail }}</li>
+                  </ul>
+                </article>
+
+                <article class="info-card clone-card" *ngFor="let card of infoCards; let i = index" aria-hidden="true">
+                  <div class="card-top">
+                    <span class="info-label">{{ card.accent }}</span>
+                    <span class="card-index">0{{ i + 1 }}</span>
+                  </div>
+                  <h3>{{ card.title }}</h3>
+                  <ul>
+                    <li *ngFor="let detail of card.details">{{ detail }}</li>
+                  </ul>
+                </article>
+              </div>
+            </div>
+          </div>
+
+          <div class="carousel-footer">
+            <div class="carousel-dots" aria-label="Posición del carrusel">
+              <button type="button" class="dot" *ngFor="let card of infoCards; let i = index"
+                [class.active]="i >= activeCardIndex && i < activeCardIndex + visibleCards"
+                [attr.aria-label]="'Ir a la posición ' + (i + 1)" (click)="irATarjeta(i)"></button>
+            </div>
+            <p class="carousel-hint">Autoplay activo. Puede usar los controles o deslizar en móvil.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <div class="login-overlay" *ngIf="mostrarLogin" (click)="cerrarLogin()" aria-live="polite">
+    <div class="login-modal" (click)="$event.stopPropagation()">
+      <div class="modal-top">
+        <span class="panel-chip">Portal de acceso COATE</span>
+        <button type="button" class="modal-close" (click)="cerrarLogin()" aria-label="Cerrar formulario de acceso">
+          &times;
+        </button>
+      </div>
+
+      <div class="panel-head">
+        <h2>Ingreso seguro</h2>
+        <p>Autentíquese para gestionar iniciativas, tableros y ciclos de desarrollo.</p>
+      </div>
+
+      <div class="login-card show">
+        <form novalidate (ngSubmit)="login()">
+          <div class="field-group">
+            <label for="usuario">Usuario</label>
+            <input id="usuario" type="text" name="usuario" class="dark-input" autocomplete="username"
+              autocapitalize="off" spellcheck="false" maxlength="40" pattern="[A-Za-z0-9._\-]{3,40}"
+              placeholder="Ingrese su usuario" [(ngModel)]="usuario" required>
+          </div>
+
+          <div class="field-group">
+            <label for="password">Contraseña</label>
+            <div class="password-wrapper">
+              <input id="password" type="{{ isPasswordVisible ? 'text' : 'password' }}" name="password"
+                class="dark-input" autocomplete="current-password" maxlength="128" placeholder="Ingrese su contraseña"
+                [(ngModel)]="password" required>
+              <button type="button" class="visibility-toggle" (click)="togglePasswordVisibility()"
+                [attr.aria-label]="isPasswordVisible ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+                {{ isPasswordVisible ? 'Ocultar' : 'Mostrar' }}
+              </button>
+            </div>
+          </div>
+
+          <div class="extras-row">
+            <label class="checkbox">
+              <input type="checkbox" [(ngModel)]="recordarme" name="recordarme">
+              Recordarme
+            </label>
+          </div>
+
+          <button type="submit" class="btn-login" [disabled]="cargando || !isFormValid || estaBloqueado">
+            {{ cargando ? 'Validando acceso...' : 'Ingresar' }}
+          </button>
+
+          <div *ngIf="errorMensaje" class="alerta-error" role="alert">
+            {{ errorMensaje }}
+          </div>
+
+          <div *ngIf="estaBloqueado" class="alerta-lock" role="status" aria-live="polite">
+            Seguridad activa: espere {{ segundosRestantesBloqueo }} segundos para reintentar.
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>

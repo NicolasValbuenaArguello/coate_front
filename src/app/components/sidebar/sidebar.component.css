@@ -1,0 +1,316 @@
+/* =========================
+   SIDEBAR
+========================= */
+
+.sidebar {
+  width: 260px;
+  min-height: 100vh;
+  background: linear-gradient(180deg, rgba(240, 249, 255, 0.98), rgba(225, 242, 252, 0.98));
+  border-right: 1px solid rgba(109, 170, 209, 0.3);
+  padding-top: 96px;
+  position: fixed;
+  left: 0;
+  top: 7%;
+  color: #17495f;
+  transition: width 0.26s ease, box-shadow 0.26s ease;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 2px 0 12px rgba(26, 91, 124, 0.08);
+  border-top-right-radius: 16px;
+  border-bottom-right-radius: 16px;
+  overflow: hidden;
+}
+
+/* =========================
+   SIDEBAR COLAPSADO
+========================= */
+
+.sidebar.collapsed {
+  width: 72px;
+  overflow: visible;
+}
+
+.sidebar.collapsed .menu-item {
+  justify-content: center;
+  padding: 12px 0;
+}
+
+.sidebar.collapsed .label,
+.sidebar.collapsed .arrow {
+  display: none;
+}
+
+.sidebar.collapsed .submenu {
+  display: none;
+}
+
+.sidebar.collapsed .menu-item {
+  font-size: 0;
+}
+
+.sidebar.collapsed .toggle-btn {
+  right: -18px;
+  background: rgba(73, 125, 158, 0.95);
+  color: #eff8ff;
+}
+/* =========================
+   BOTÓN HAMBURGUESA
+========================= */
+
+.toggle-btn {
+  position: absolute;
+  top: 18px;
+  right: -20px;
+  width: 38px;
+  height: 38px;
+  background: linear-gradient(135deg, #5da7d6, #3995ca);
+  color: #f5fcff;
+  border-radius: 50%;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(62, 121, 158, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.toggle-btn:hover {
+  transform: scale(1.06);
+  box-shadow: 0 10px 22px rgba(31, 89, 125, 0.4);
+}
+
+
+/* =========================
+   MENÚ PRINCIPAL
+========================= */
+
+.menu {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+/* =========================
+   ITEM PRINCIPAL
+========================= */
+
+.menu-item {
+  padding: 12px 18px;
+  cursor: pointer;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  border-radius: 12px;
+  color: #0a4a71;
+  transition: background 0.22s ease, transform 0.22s ease, color 0.22s ease;
+}
+
+.menu-item:hover {
+  background: rgba(120, 187, 230, 0.25);
+  color: #0e5379;
+  transform: translateX(2px);
+}
+
+.menu-item.active,
+.menu-item.active:hover {
+  background: rgba(88, 150, 198, 0.28);
+  color: #0b476d;
+}
+
+
+/* =========================
+   FLECHA
+========================= */
+
+.arrow {
+  transition: transform 0.3s ease;
+}
+
+.arrow.open {
+  transform: rotate(90deg);
+}
+
+/* =========================
+   SUBMENÚ
+========================= */
+
+.submenu {
+  list-style: none;
+  padding-left: 20px;
+  background: transparent;
+  margin-top: 8px;
+}
+
+.submenu li a {
+  display: block;
+  padding: 8px 16px;
+  color: #115a7f;
+  text-decoration: none;
+  font-size: 0.9rem;
+  border-radius: 10px;
+  transition: background 0.22s ease, color 0.22s ease;
+  position: relative;
+}
+
+.submenu li a:hover {
+  background: rgba(113, 176, 211, 0.28);
+  color: #0c4e73;
+}
+
+.submenu li a.active {
+  color: #0b4b6a;
+  font-weight: 700;
+}
+
+.sidebar.collapsed .submenu {
+  position: absolute;
+  left: 72px;
+  top: 0;
+  min-width: 220px;
+  display: block;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-8px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.sidebar.collapsed li:hover > .submenu {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+
+/* =========================
+   LOGOUT
+========================= */
+
+.logout-container {
+  margin-top: auto;
+  padding: 16px;
+  border-top: 1px solid rgba(94, 145, 186, 0.28);
+}
+
+.btn-logout {
+  width: 100%;
+  background: linear-gradient(135deg, rgba(81, 148, 191, 0.35), rgba(69, 132, 173, 0.35));
+  border: 1px solid rgba(58, 109, 146, 0.45);
+  color: #0f4f74;
+  padding: 10px;
+  border-radius: 8px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-logout:hover {
+  background: linear-gradient(135deg, #7eb7d9, #63abcf);
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+@keyframes slideMenu {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+/* ICONOS */
+
+.icon {
+  font-size: 20px;
+  width: 32px;
+  text-align: center;
+  color: #2f7f9f;
+  flex-shrink: 0;
+}
+
+.label {
+  flex: 1;
+  color: #17495f;
+}
+
+.arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #4f8bae;
+  font-size: 0.82rem;
+  transition: transform 0.3s ease;
+  margin-left: auto;
+}
+
+.arrow.open {
+  transform: rotate(90deg);
+}
+
+/* CUANDO ESTA COLAPSADO */
+
+.sidebar.collapsed .label {
+  display: none;
+}
+
+.sidebar.collapsed .arrow {
+  display: none;
+}
+
+.sidebar.collapsed .menu-item {
+  justify-content: center;
+  padding: 15px 0;
+}
+
+/* SUBMENU FLOTANTE */
+
+.sidebar.collapsed .submenu {
+  position: absolute;
+  left: 70px;
+  top: auto;
+  background: rgba(5,20,30,0.98);
+  border: 1px solid rgba(79,195,255,0.2);
+  width: 200px;
+  z-index: 1000;
+}
+
+.active-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e53935;
+  box-shadow: 0 0 0 rgba(229, 57, 53, 0.55);
+  animation: pulseDot 1s infinite;
+  flex-shrink: 0;
+}
+
+.submenu-dot {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+@keyframes pulseDot {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.85);
+    box-shadow: 0 0 0 0 rgba(229, 57, 53, 0.5);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.08);
+    box-shadow: 0 0 0 7px rgba(229, 57, 53, 0);
+  }
+  100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+    box-shadow: 0 0 0 0 rgba(229, 57, 53, 0);
+  }
+}
+

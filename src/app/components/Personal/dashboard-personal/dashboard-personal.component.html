@@ -1,0 +1,227 @@
+<div class="dp-page">
+  <div class="dp-header">
+    <div>
+      <h1 class="dp-title">&#128202; Dashboard Personal</h1>
+      <p class="dp-subtitle">Vista por categoria y grados en orden operativo, sin agregaciones</p>
+    </div>
+    <div class="dp-header-actions">
+      <button class="dp-btn-excel" (click)="descargarExcel()"
+              [disabled]="cargando || filas.length === 0"
+              title="Descargar todos los datos en formato CSV (compatible con Excel)">
+        &#128196; Descargar Excel
+      </button>
+      <button class="dp-btn-refresh" (click)="cargarDatos()" [disabled]="cargando">
+        <span [class.spin]="cargando">&#8635;</span> Actualizar
+      </button>
+    </div>
+  </div>
+
+  <ng-container *ngIf="cargando">
+    <div class="dp-kpi-row">
+      <div class="dp-skeleton dp-skeleton-kpi" *ngFor="let i of skeletonItems"></div>
+    </div>
+    <div class="dp-grid">
+      <div class="dp-skeleton dp-skeleton-card" *ngFor="let i of skeletonItems"></div>
+    </div>
+  </ng-container>
+
+  <div *ngIf="!cargando && error" class="dp-error">
+    <span>&#9888;&#65039;</span>
+    <p>{{ error }}</p>
+    <button class="dp-btn-refresh" (click)="cargarDatos()">Reintentar</button>
+  </div>
+
+  <ng-container *ngIf="!cargando && !error && grados.length > 0">
+    <div class="dp-kpi-row">
+      <div class="dp-kpi-card dp-kpi-static">
+        <div class="dp-kpi-icon">&#128450;</div>
+        <div class="dp-kpi-data">
+          <span class="dp-kpi-val">{{ categoriasCount }}</span>
+          <span class="dp-kpi-label">Categorias</span>
+        </div>
+      </div>
+      <div class="dp-kpi-card dp-kpi-static">
+        <div class="dp-kpi-icon">&#9876;</div>
+        <div class="dp-kpi-data">
+          <span class="dp-kpi-val">{{ gradosCount }}</span>
+          <span class="dp-kpi-label">Grados</span>
+        </div>
+      </div>
+      <div class="dp-kpi-card dp-kpi-static" *ngIf="filaActiva">
+        <div class="dp-kpi-icon">&#11088;</div>
+        <div class="dp-kpi-data">
+          <span class="dp-kpi-val">{{ maxValorActual | number }}</span>
+          <span class="dp-kpi-label">Pico en {{ filaActiva.categoria }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="dp-filtro">
+      <span>Filtrar por grado:</span>
+      <button
+        class="dp-chip"
+        *ngFor="let grado of grados"
+        [class.dp-chip-active]="gradoSeleccionado === grado"
+        (click)="seleccionarGrado(grado)">
+        {{ grado }}
+      </button>
+      <span class="dp-help">Tip: haz clic en una fila para ver su detalle</span>
+    </div>
+
+    <div class="dp-layout">
+      <div class="dp-card dp-table-card">
+        <div class="dp-card-header">
+          <h3 class="dp-card-title">Matriz De Datos Del Backend</h3>
+        </div>
+        <div class="dp-card-body dp-table-wrap">
+          <table class="dp-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Categoria</th>
+                <th *ngFor="let grado of grados">{{ grado }}</th>
+                <th class="dp-action-col">Detalle</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let fila of filas; let filaIndex = index; trackBy: trackByFila"
+                  [class.dp-row-active]="fila.categoria === categoriaSeleccionada"
+                  (click)="seleccionarCategoria(fila.categoria)">
+                <td class="dp-index-col">{{ filaIndex + 1 }}</td>
+                <td class="dp-category-col">
+                  <div class="dp-cat-wrap">
+                    <span class="dp-cat-text" [title]="fila.categoria">{{ fila.categoria }}</span>
+                    <span class="dp-comment-badge"
+                          *ngIf="tieneComentario(fila.categoria)"
+                          [title]="'Comentario: ' + (comentarios.get(fila.categoria) ?? '')">&#128172;</span>
+                  </div>
+                </td>
+                <td *ngFor="let valor of fila.valores; trackBy: trackByValor"
+                    [class.dp-selected-col]="gradoSeleccionado === valor.grado">
+                  {{ valor.valor | number }}
+                </td>
+                <td class="dp-action-col">
+                  <button class="dp-btn-action"
+                          (click)="$event.stopPropagation(); abrirModal(fila)"
+                          title="Ver detalle completo y comentar">
+                    &#128269;
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="dp-card dp-detail-card" *ngIf="filaActiva as detalle">
+        <div class="dp-card-header">
+          <h3 class="dp-card-title">Detalle: {{ detalle.categoria }}</h3>
+        </div>
+        <div class="dp-card-body">
+          <div class="dp-bar-item"
+               *ngFor="let valor of detalle.valores; let i = index; trackBy: trackByValor"
+               [class.dp-dimmed]="!esVisible(valor.grado)">
+            <div class="dp-bar-label">
+              <span class="dp-cat-name">{{ valor.grado }}</span>
+              <span class="dp-cat-pct">{{ valor.valor | number }}</span>
+            </div>
+            <div class="dp-bar-track">
+              <div class="dp-bar-fill"
+                   [style.width.%]="valor.ancho"
+                   [style.background]="getColor(i)">
+                <span class="dp-bar-total">{{ valor.valor | number }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dp-filtro" *ngIf="gradoSeleccionado">
+      Filtro activo: <strong>{{ gradoSeleccionado }}</strong>
+      <button class="dp-clear" (click)="seleccionarGrado(gradoSeleccionado)">Limpiar</button>
+    </div>
+  </ng-container>
+
+  <div class="dp-empty" *ngIf="!cargando && !error && grados.length === 0">
+    <p>No hay datos disponibles en el formato esperado del backend.</p>
+  </div>
+
+  <!-- ╔═══════════════════════════════╗ -->
+  <!-- ║       MODAL DE DETALLE        ║ -->
+  <!-- ╚═══════════════════════════════╝ -->
+  <div class="dp-modal-overlay" *ngIf="modalAbierto" (click)="cerrarModal()">
+    <div class="dp-modal" (click)="$event.stopPropagation()">
+
+      <div class="dp-modal-header">
+        <div class="dp-modal-header-info">
+          <h3 class="dp-modal-title">{{ filaModal?.categoria }}</h3>
+          <span class="dp-modal-subtitle">Distribución por Grados Militares</span>
+        </div>
+        <button class="dp-modal-close" (click)="cerrarModal()" title="Cerrar">&#10005;</button>
+      </div>
+
+      <div class="dp-modal-body" *ngIf="filaModal">
+
+        <!-- Cuadrícula de valores por grado -->
+        <div class="dp-modal-section-title">Valores por grado</div>
+        <div class="dp-modal-grid">
+          <div class="dp-modal-cell" *ngFor="let v of filaModal.valores; let i = index">
+            <span class="dp-modal-grado">{{ v.grado }}</span>
+            <span class="dp-modal-valor" [style.color]="getColor(i)">{{ v.valor | number }}</span>
+          </div>
+        </div>
+
+        <!-- Gráfico de barras -->
+        <div class="dp-modal-section-title">Gráfico de distribución</div>
+        <div class="dp-modal-bars">
+          <div class="dp-bar-item" *ngFor="let v of filaModal.valores; let i = index">
+            <div class="dp-bar-label">
+              <span class="dp-cat-name">{{ v.grado }}</span>
+              <span class="dp-cat-pct">{{ v.valor | number }}</span>
+            </div>
+            <div class="dp-bar-track">
+              <div class="dp-bar-fill"
+                   [style.width.%]="v.ancho"
+                   [style.background]="getColor(i)">
+                <span class="dp-bar-total">{{ v.valor | number }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sección de comentarios -->
+        <div class="dp-modal-comment">
+          <div class="dp-comment-header">
+            <span class="dp-comment-title">&#128172; Comentario / Anotación</span>
+            <button class="dp-chip" *ngIf="!editandoComentario"
+                    (click)="editandoComentario = true">
+              {{ tieneComentario(filaModal.categoria) ? '&#9999;&#65039; Editar' : '+ Agregar comentario' }}
+            </button>
+          </div>
+          <p class="dp-comment-text"
+             *ngIf="!editandoComentario && tieneComentario(filaModal.categoria)">
+            {{ comentarios.get(filaModal.categoria) }}
+          </p>
+          <p class="dp-comment-empty"
+             *ngIf="!editandoComentario && !tieneComentario(filaModal.categoria)">
+            Sin comentarios. Haz clic en "+ Agregar comentario" para añadir notas.
+          </p>
+          <ng-container *ngIf="editandoComentario">
+            <textarea class="dp-comment-input"
+                      [value]="comentarioTexto"
+                      (input)="onComentarioInput($event)"
+                      placeholder="Escribe un comentario o anotación sobre esta categoría..."
+                      rows="4"></textarea>
+            <div class="dp-comment-actions">
+              <button class="dp-btn-save" (click)="guardarComentario()">&#128190; Guardar</button>
+              <button class="dp-clear" (click)="editandoComentario = false">Cancelar</button>
+            </div>
+          </ng-container>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</div>

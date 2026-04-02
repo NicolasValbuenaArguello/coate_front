@@ -1,0 +1,118 @@
+<section class="unidades-dashboard">
+  <header class="hero-panel">
+    <div class="hero-copy">
+      <span class="eyebrow">Configuracion base</span>
+      <h1>Unidades</h1>
+      <p>
+        Administre el catalogo de unidades registrando unicamente la sigla y el nombre
+        oficial de cada una.
+      </p>
+    </div>
+
+    <div class="hero-actions">
+      <button type="button" class="btn btn-primary" (click)="abrirModal()">
+        + Nueva unidad
+      </button>
+    </div>
+  </header>
+
+  <article class="glass-card">
+    <div class="card-header">
+      <div>
+        <span class="section-kicker">Catalogo general</span>
+        <h2>Listado de unidades</h2>
+        <p class="card-subtitle">Gestion de siglas y nombres institucionales.</p>
+      </div>
+      <span class="counter">{{ unidades.length }}</span>
+    </div>
+
+    <div class="state-banner loading" *ngIf="cargando">
+      Cargando unidades...
+    </div>
+
+    <div class="state-banner error" *ngIf="!cargando && errorCarga">
+      <span>{{ errorCarga }}</span>
+      <button type="button" class="mini-action" (click)="recargar()">Reintentar</button>
+    </div>
+
+    <div class="list-shell" *ngIf="unidades.length; else emptyUnidades">
+      <div class="list-item unidad-item" *ngFor="let unidad of unidades">
+        <div class="item-content">
+          <div class="item-copy">
+            <div class="sigla-badge">{{ unidad.sigla }}</div>
+            <strong>{{ unidad.nombre }}</strong>
+          </div>
+
+          <button
+            type="button"
+            class="icon-btn"
+            title="Editar unidad"
+            (click)="editarUnidad(unidad)"
+          >
+            ✏️
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <ng-template #emptyUnidades>
+      <div class="empty-state" *ngIf="!cargando && !errorCarga">
+        <strong>No hay unidades registradas</strong>
+        <p>Cree la primera unidad para comenzar a poblar este catalogo.</p>
+      </div>
+    </ng-template>
+  </article>
+
+  <div class="modal-backdrop" *ngIf="modalActivo" (click)="cerrarModal()">
+    <div class="modal-glass" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <span class="section-kicker">Unidad</span>
+          <h3>{{ tituloModal }}</h3>
+          <p>{{ descripcionModal }}</p>
+        </div>
+
+        <button type="button" class="close-btn" (click)="cerrarModal()">×</button>
+      </div>
+
+      <form class="modal-form" (ngSubmit)="guardar()">
+        <label class="field">
+          <span>Sigla</span>
+          <input
+            type="text"
+            name="siglaUnidad"
+            [(ngModel)]="formularioUnidad.sigla"
+            placeholder="Ej. BR1"
+            maxlength="10"
+            required
+          />
+        </label>
+
+        <label class="field">
+          <span>Nombre</span>
+          <input
+            type="text"
+            name="nombreUnidad"
+            [(ngModel)]="formularioUnidad.nombre"
+            placeholder="Ej. Brigada de Apoyo No. 1"
+            maxlength="150"
+            required
+          />
+        </label>
+
+        <div class="modal-error" *ngIf="errorGuardado">
+          {{ errorGuardado }}
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" (click)="cerrarModal()">
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-primary">
+            {{ guardando ? 'Guardando...' : (modoEdicion ? 'Guardar cambios' : 'Guardar') }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>

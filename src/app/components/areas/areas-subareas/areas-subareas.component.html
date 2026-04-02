@@ -1,0 +1,210 @@
+<section class="areas-dashboard">
+  <header class="hero-panel">
+    <div class="hero-copy">
+      <span class="eyebrow">Gestion estructural</span>
+      <h1>Areas y Subareas</h1>
+      <p>
+        Organice dominios funcionales, agrupe capacidades y mantenga una estructura clara
+        para la operacion del equipo.
+      </p>
+    </div>
+
+    <div class="hero-actions">
+      <button type="button" class="btn btn-secondary" (click)="abrirModalArea()">
+        + Nueva area
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="!areaSeleccionada"
+        (click)="abrirModalSubarea()"
+      >
+        + Nueva subarea
+      </button>
+    </div>
+  </header>
+
+  <div class="dashboard-grid">
+    <article class="glass-card">
+      <div class="card-header">
+        <div>
+          <span class="section-kicker">Catalogo principal</span>
+          <h2>Areas</h2>
+        </div>
+        <span class="counter">{{ areas.length }}</span>
+      </div>
+
+      <div class="state-banner loading" *ngIf="cargando">
+        Cargando areas y subareas...
+      </div>
+
+      <div class="state-banner error" *ngIf="!cargando && errorCarga">
+        <span>{{ errorCarga }}</span>
+        <button type="button" class="mini-action" (click)="recargar()">Reintentar</button>
+      </div>
+
+      <div class="list-shell" *ngIf="areas.length; else emptyAreas">
+        <button
+          type="button"
+          class="list-item area-item"
+          *ngFor="let area of areas"
+          [class.selected]="areaSeleccionada?.id === area.id"
+          (click)="seleccionarArea(area)"
+        >
+          <div class="item-content">
+            <div class="item-copy">
+              <strong>{{ area.nombre }}</strong>
+              <p>{{ area.descripcion }}</p>
+            </div>
+
+            <div class="item-meta">
+              <span class="pill">{{ area.subareas.length }} subareas</span>
+              <button
+                type="button"
+                class="icon-btn"
+                title="Editar area"
+                (click)="editarArea(area); $event.stopPropagation()"
+              >
+                ✏️
+              </button>
+            </div>
+          </div>
+        </button>
+      </div>
+
+      <ng-template #emptyAreas>
+        <div class="empty-state" *ngIf="!cargando && !errorCarga">
+          <strong>No hay areas registradas</strong>
+          <p>Cree la primera area para comenzar a estructurar el catalogo.</p>
+        </div>
+      </ng-template>
+    </article>
+
+    <article class="glass-card">
+      <div class="card-header">
+        <div>
+          <span class="section-kicker">Detalle asociado</span>
+          <h2>Subareas</h2>
+          <p class="card-subtitle">Area activa: {{ nombreAreaActiva }}</p>
+        </div>
+        <span class="counter">{{ subareasFiltradas.length }}</span>
+      </div>
+
+      <div class="state-banner loading" *ngIf="cargandoSubareas">
+        Cargando subareas del area seleccionada...
+      </div>
+
+      <div class="list-shell" *ngIf="areaSeleccionada && subareasFiltradas.length; else subareasState">
+        <div class="list-item subarea-item" *ngFor="let subarea of subareasFiltradas">
+          <div class="item-content">
+            <div class="item-copy">
+              <strong>{{ subarea.nombre }}</strong>
+              <p>{{ subarea.descripcion }}</p>
+            </div>
+
+            <button
+              type="button"
+              class="icon-btn"
+              title="Editar subarea"
+              (click)="editarSubarea(subarea)"
+            >
+              ✏️
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <ng-template #subareasState>
+        <div class="empty-state" *ngIf="!cargando && !errorCarga">
+          <strong *ngIf="!areaSeleccionada">Seleccione un area</strong>
+          <strong *ngIf="areaSeleccionada">Sin subareas registradas</strong>
+          <p *ngIf="!areaSeleccionada">
+            Elija un area en la columna izquierda para visualizar y gestionar sus subareas.
+          </p>
+          <p *ngIf="areaSeleccionada">
+            Esta area aun no tiene subareas. Puede crear una desde el boton superior.
+          </p>
+        </div>
+      </ng-template>
+    </article>
+  </div>
+
+  <div class="modal-backdrop" *ngIf="modalActivo" (click)="cerrarModal()">
+    <div class="modal-glass" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <span class="section-kicker">{{ tipoModal === 'area' ? 'Area' : 'Subarea' }}</span>
+          <h3>{{ tituloModal }}</h3>
+          <p>{{ descripcionModal }}</p>
+        </div>
+
+        <button type="button" class="close-btn" (click)="cerrarModal()">×</button>
+      </div>
+
+      <form class="modal-form" (ngSubmit)="guardar()">
+        <ng-container *ngIf="tipoModal === 'area'; else subareaForm">
+          <label class="field">
+            <span>Nombre del area</span>
+            <input
+              type="text"
+              name="nombreArea"
+              [(ngModel)]="formularioArea.nombre"
+              placeholder="Ej. Operaciones Digitales"
+              required
+            />
+          </label>
+
+          <label class="field">
+            <span>Descripcion</span>
+            <textarea
+              name="descripcionArea"
+              [(ngModel)]="formularioArea.descripcion"
+              rows="4"
+              placeholder="Describa el alcance y objetivo del area"
+            ></textarea>
+          </label>
+        </ng-container>
+
+        <ng-template #subareaForm>
+          <div class="inline-banner">
+            Asociada a <strong>{{ nombreAreaActiva }}</strong>
+          </div>
+
+          <label class="field">
+            <span>Nombre de la subarea</span>
+            <input
+              type="text"
+              name="nombreSubarea"
+              [(ngModel)]="formularioSubarea.nombre"
+              placeholder="Ej. Observabilidad"
+              required
+            />
+          </label>
+
+          <label class="field">
+            <span>Descripcion</span>
+            <textarea
+              name="descripcionSubarea"
+              [(ngModel)]="formularioSubarea.descripcion"
+              rows="4"
+              placeholder="Defina la responsabilidad principal de la subarea"
+            ></textarea>
+          </label>
+        </ng-template>
+
+        <div class="modal-error" *ngIf="errorGuardado">
+          {{ errorGuardado }}
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" (click)="cerrarModal()">
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-primary">
+            {{ guardando ? 'Guardando...' : (modoEdicion ? 'Guardar cambios' : 'Guardar') }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>

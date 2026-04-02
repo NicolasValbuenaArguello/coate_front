@@ -1,0 +1,60 @@
+<div class="sidebar" [class.collapsed]="layout.collapsed">
+  <div class="toggle-btn" (click)="toggleSidebar()">
+    ☰
+  </div>
+
+  <ul class="menu">
+    <ng-container *ngFor="let item of menu">
+      <li *ngIf="hasMenuAccess(item)">
+        <div
+          class="menu-item"
+          [class.active]="isActive(item)"
+          [attr.title]="item.description || item.label"
+          (click)="toggle(item)"
+          role="button"
+          tabindex="0"
+          (keypress)="$event.key === 'Enter' && toggle(item)"
+        >
+          <span class="icon">{{ item.icon }}</span>
+
+          <span class="label" *ngIf="!layout.collapsed">
+            {{ item.label }}
+          </span>
+
+          <span
+            class="active-dot"
+            *ngIf="shouldShowMenuDot(item) && !layout.collapsed"
+            aria-hidden="true"
+          ></span>
+
+          <span
+            class="arrow"
+            *ngIf="item.children?.length && !layout.collapsed"
+            [class.open]="item.expanded"
+            aria-hidden="true"
+          >
+            ▶
+          </span>
+        </div>
+
+        <ul class="submenu" *ngIf="item.children?.length && item.expanded">
+          <li *ngFor="let child of item.children">
+            <a
+              *ngIf="hasAccess(child.route)"
+              [routerLink]="child.route"
+              [attr.title]="child.description"
+              [class.active]="isRouteActive(child.route)"
+            >
+              <span
+                class="active-dot submenu-dot"
+                *ngIf="isRouteActive(child.route)"
+                aria-hidden="true"
+              ></span>
+              {{ child.label }}
+            </a>
+          </li>
+        </ul>
+      </li>
+    </ng-container>
+  </ul>
+</div>
