@@ -1,0 +1,177 @@
+<section class="documentacion-soporte">
+  <header class="encabezado">
+    <div>
+      <h2>Documentacion soporte del proyecto</h2>
+      <p *ngIf="tituloProyecto">{{ tituloProyecto }}</p>
+      <small *ngIf="proyectoId">Proyecto #{{ proyectoId }}</small>
+    </div>
+
+    <div class="encabezado-acciones">
+      <span class="badge-progreso">{{ progresoDocumentacion }}% completado</span>
+      <button type="button" class="btn-volver" (click)="volverAlListado()">Volver al listado</button>
+    </div>
+  </header>
+
+  <p class="estado" *ngIf="cargando">Cargando modulos de documentacion...</p>
+  <p class="estado error" *ngIf="mensajeGlobal">{{ mensajeGlobal }}</p>
+
+  <div class="workspace" *ngIf="!mensajeGlobal">
+    <aside class="panel panel-modulos">
+      <h3>Modulos</h3>
+      <p class="panel-subtitulo">Selecciona un modulo para cargar o editar su documentacion.</p>
+
+      <div class="filtros-modulos">
+        <input
+          type="text"
+          [(ngModel)]="terminoBusquedaModulo"
+          name="busquedaModulo"
+          placeholder="Buscar modulo..."
+        />
+
+        <button
+          type="button"
+          class="btn-secundario btn-limpiar-busqueda"
+          (click)="limpiarBusquedaModulo()"
+          *ngIf="terminoBusquedaModulo"
+        >
+          Limpiar
+        </button>
+
+        <select
+          [ngModel]="moduloSeleccionadoId"
+          (ngModelChange)="irAModuloSeleccionado($event)"
+          name="selectorModulo"
+        >
+          <option *ngFor="let modulo of modulosOrdenados; trackBy: trackByModulo" [ngValue]="modulo.modulo">
+            {{ modulo.nombre }}
+          </option>
+        </select>
+
+        <small>{{ resumenFiltroModulos }}</small>
+      </div>
+
+      <div class="lista-modulos">
+        <button
+          type="button"
+          class="item-modulo"
+          *ngFor="let modulo of modulosVisibles; trackBy: trackByModulo"
+          [class.activo]="moduloSeleccionadoId === modulo.modulo"
+          (click)="seleccionarModulo(modulo)"
+        >
+          <div>
+            <strong>{{ modulo.nombre }}</strong>
+            <small>{{ modulo.tabla }}</small>
+          </div>
+          <div class="estado-info">
+            <span class="tipo-icono" [class.activo]="modulo.archivoLocal || modulo.archivoRemoto">{{ siglaModulo(modulo) }}</span>
+            <span class="estado-chip" [class.completo]="modulo.archivoLocal || modulo.archivoRemoto">
+              {{ modulo.archivoLocal || modulo.archivoRemoto ? 'Con documento' : 'Pendiente' }}
+            </span>
+          </div>
+        </button>
+
+        <p class="estado" *ngIf="!modulosVisibles.length">No se encontraron modulos con esa busqueda.</p>
+      </div>
+    </aside>
+
+    <section class="panel panel-form" *ngIf="moduloSeleccionado as modulo">
+      <div class="modulo-head">
+        <div>
+          <h3>{{ modulo.nombre }}</h3>
+          <p>{{ modulo.descripcion }}</p>
+        </div>
+        <span class="tabla">{{ modulo.tabla }}</span>
+      </div>
+
+      <div class="campos">
+        <label>
+          <span>Fecha</span>
+          <input type="date" [(ngModel)]="modulo.fecha" [name]="'fecha-' + modulo.modulo" />
+        </label>
+
+        <label>
+          <span>Estado documento</span>
+          <select [(ngModel)]="modulo.estado" [name]="'estado-' + modulo.modulo">
+            <option *ngFor="let estado of estados" [value]="estado">{{ estado }}</option>
+          </select>
+        </label>
+      </div>
+
+      <div
+        class="dropzone"
+        [class.arrastre]="modulo.enArrastre"
+        (dragover)="onDragOver($event)"
+        (dragenter)="onDragEnter($event, modulo)"
+        (dragleave)="onDragLeave($event, modulo)"
+        (drop)="onDrop($event, modulo)"
+      >
+        <p>Arrastra aqui el documento o selecciona un archivo</p>
+        <input
+          type="file"
+          [id]="'archivo-' + modulo.modulo"
+          (change)="seleccionarArchivo(modulo, $event)"
+          #fileInput
+          hidden
+        />
+        <button type="button" class="btn-secundario" (click)="fileInput.click()">Seleccionar archivo</button>
+        <small>Se permiten todos los formatos de archivo.</small>
+      </div>
+
+      <div class="archivo" *ngIf="modulo.archivoLocal || modulo.archivoRemoto">
+        <p *ngIf="modulo.archivoLocal">Archivo local: {{ modulo.archivoLocal.name }}</p>
+        <p *ngIf="!modulo.archivoLocal && modulo.archivoRemoto">Archivo guardado: {{ modulo.archivoRemoto }}</p>
+        <div class="acciones-archivo">
+          <button type="button" class="btn-secundario" (click)="previsualizarArchivo(modulo)">Visualizar</button>
+          <button type="button" class="btn-secundario" *ngIf="modulo.archivoLocal" (click)="quitarArchivoLocal(modulo)">Quitar</button>
+        </div>
+      </div>
+
+      <p class="estado error" *ngIf="modulo.error">{{ modulo.error }}</p>
+      <p class="estado exito" *ngIf="modulo.exito">{{ modulo.exito }}</p>
+
+      <div class="acciones-modulo">
+        <button type="button" class="btn-guardar" [disabled]="modulo.guardando" (click)="guardarModulo(modulo)">
+          {{ modulo.guardando ? 'Guardando...' : 'Guardar modulo' }}
+        </button>
+      </div>
+    </section>
+
+    <aside class="panel panel-preview">
+      <h3>Documento</h3>
+      <p class="panel-subtitulo">Vista previa del archivo del modulo seleccionado.</p>
+
+      <div class="meta-doc" *ngIf="moduloSeleccionado as modulo">
+        <div class="meta-doc-head">
+          <span class="tipo-icono activo grande">{{ siglaDocumentoSeleccionado }}</span>
+          <strong>{{ nombreDocumentoSeleccionado }}</strong>
+        </div>
+        <small>Estado: {{ modulo.estado }} | Tipo: {{ tipoDocumentoSeleccionado }} (.{{ extensionDocumentoSeleccionado }})</small>
+      </div>
+
+      <div class="preview-area" *ngIf="urlDocumentoSeleccionado; else sinDocumento">
+        <img *ngIf="esImagenSeleccionada" [src]="urlDocumentoSeleccionado" alt="Vista previa de documento" />
+        <iframe *ngIf="esPdfSeleccionado" [src]="urlDocumentoSeguro" title="Vista previa de PDF"></iframe>
+
+        <div class="preview-generico" *ngIf="!esImagenSeleccionada && !esPdfSeleccionado">
+          <p>Este formato no tiene vista embebida en el navegador.</p>
+          <small>Usa el boton Abrir en ventana para visualizar o descargar el documento.</small>
+        </div>
+      </div>
+
+      <ng-template #sinDocumento>
+        <div class="preview-vacio">
+          <p>Aun no hay documento para este modulo.</p>
+        </div>
+      </ng-template>
+
+      <button
+        type="button"
+        class="btn-secundario"
+        *ngIf="moduloSeleccionado"
+        (click)="previsualizarArchivo(moduloSeleccionado)"
+      >
+        {{ sePuedePrevisualizarEmbebido ? 'Abrir en ventana' : 'Abrir / Descargar documento' }}
+      </button>
+    </aside>
+  </div>
+</section>

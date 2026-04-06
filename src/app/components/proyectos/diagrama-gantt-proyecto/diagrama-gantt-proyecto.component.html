@@ -1,0 +1,162 @@
+<section class="gantt-proyecto">
+  <header class="encabezado">
+    <div>
+      <h2>Diagrama de Gantt</h2>
+      <p *ngIf="tituloProyecto">{{ tituloProyecto }}</p>
+      <small *ngIf="proyectoId">Proyecto #{{ proyectoId }}</small>
+    </div>
+    <div class="acciones-top">
+      <button type="button" class="btn-secundario" (click)="volverAlListado()">Volver al listado</button>
+      <button type="button" class="btn-secundario" (click)="abrirNuevaActividad()">Nueva actividad</button>
+      <select [(ngModel)]="escalaSeleccionada" name="escalaGantt" class="selector-escala">
+        <option *ngFor="let opcion of opcionesEscala" [value]="opcion.value">{{ opcion.label }}</option>
+      </select>
+      <button type="button" class="btn-secundario" (click)="exportarGanttComoImagen()">Exportar Gantt</button>
+      <button type="button" class="btn-principal" [disabled]="guardando" (click)="guardarCambiosBackend()">
+        {{ guardando ? 'Guardando...' : 'Guardar cambios' }}
+      </button>
+    </div>
+  </header>
+
+  <p class="estado" *ngIf="cargando">Cargando actividades...</p>
+  <p class="estado error" *ngIf="error">{{ error }}</p>
+  <p class="estado exito" *ngIf="exito">{{ exito }}</p>
+  <p class="estado" *ngIf="!error">Pendientes por guardar: {{ totalPendientes }}</p>
+
+  <section class="panel gantt-full" #ganttExportArea>
+    <h3>Linea de tiempo</h3>
+
+    <div class="gantt-leyenda">
+      <span class="leyenda-item"><i class="dot ok"></i>Completado o con documento</span>
+      <span class="leyenda-item"><i class="dot progress"></i>En progreso</span>
+      <span class="leyenda-item"><i class="dot pending"></i>Pendiente</span>
+      <span class="leyenda-item"><i class="dot blocked"></i>Bloqueada</span>
+    </div>
+
+    <div class="gantt-empty" *ngIf="!actividadesGantt.length">
+      <p>No hay actividades con fecha inicio y fecha fin para mostrar el diagrama.</p>
+    </div>
+
+    <div class="gantt-meses" *ngIf="actividadesGantt.length && marcasMesGantt.length">
+      <div class="track meses-track">
+        <div class="semana-marca" *ngFor="let semana of marcasSemanaGantt" [style.left.%]="semana.leftPct"></div>
+        <div class="mes-marca" *ngFor="let marca of marcasMesGantt" [style.left.%]="marca.leftPct">
+          <span *ngIf="marca.mostrarLabel">{{ marca.label }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="gantt-rows" *ngIf="actividadesGantt.length">
+      <div class="gantt-row" *ngFor="let barra of actividadesGantt">
+        <div class="meta">
+          <strong>{{ barra.item.actividad }}</strong>
+          <small>{{ barra.inicioLabel }} - {{ barra.finLabel }}</small>
+        </div>
+
+        <div class="track">
+          <div class="semana-linea" *ngFor="let semana of marcasSemanaGantt" [style.left.%]="semana.leftPct"></div>
+          <div
+            class="bar"
+            [ngClass]="barra.estadoClase"
+            [style.left.%]="barra.leftPct"
+            [style.width.%]="barra.widthPct"
+            [title]="barra.item.estado || 'Pendiente'"
+          ></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabla-actividades" *ngIf="actividades.length">
+      <table>
+        <thead>
+          <tr>
+            <th>Actividad</th>
+            <th>Inicio</th>
+            <th>Fin</th>
+            <th>Estado</th>
+            <th>Documento</th>
+            <th>Cambios</th>
+            <th>Accion</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of actividades; let i = index">
+            <td>{{ item.actividad }}</td>
+            <td>{{ formatearFecha(item.fecha_inicio) }}</td>
+            <td>{{ formatearFecha(item.fecha_fin) }}</td>
+            <td>{{ item.estado || '-' }}</td>
+            <td>{{ item.estado_documento_entrega || '-' }}</td>
+            <td>
+              <span class="pill" [class.pending]="item.isDirty" [class.saved]="!item.isDirty">
+                {{ item.isDirty ? 'Pendiente' : 'Guardado' }}
+              </span>
+            </td>
+            <td><button type="button" class="btn-secundario" (click)="abrirEditarActividad(i)">Editar</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="modal-overlay" *ngIf="modalAbierto" (click)="cerrarModalActividad()">
+    <section class="modal" #actividadModal [ngStyle]="estiloModal" (click)="$event.stopPropagation()">
+      <div class="modal-header" (mousedown)="iniciarArrastreModal($event)">
+        <h3>{{ editandoIndice === null ? 'Nueva actividad' : 'Editar actividad' }}</h3>
+        <button type="button" class="btn-cerrar-modal" (click)="cerrarModalActividad()">Cerrar</button>
+      </div>
+
+      <label>
+        <span>Actividad</span>
+        <input type="text" [(ngModel)]="form.actividad" name="actividad" placeholder="Nombre de la actividad" />
+      </label>
+
+      <label>
+        <span>Descripcion</span>
+        <textarea [(ngModel)]="form.descripcion" name="descripcion" rows="3" placeholder="Descripcion breve"></textarea>
+      </label>
+
+      <div class="dos-col">
+        <label>
+          <span>Fecha inicio</span>
+          <input type="date" [(ngModel)]="form.fecha_inicio" name="fecha_inicio" />
+        </label>
+
+        <label>
+          <span>Fecha fin</span>
+          <input type="date" [(ngModel)]="form.fecha_fin" name="fecha_fin" />
+        </label>
+      </div>
+
+      <div class="dos-col">
+        <label>
+          <span>Estado</span>
+          <select [(ngModel)]="form.estado" name="estado">
+            <option *ngFor="let estado of estadosActividad" [value]="estado">{{ estado }}</option>
+          </select>
+        </label>
+
+        <label>
+          <span>Estado documento entrega</span>
+          <select [(ngModel)]="form.estado_documento_entrega" name="estado_documento_entrega">
+            <option *ngFor="let estado of estadosDocumento" [value]="estado">{{ estado }}</option>
+          </select>
+        </label>
+      </div>
+
+      <label>
+        <span>Documento entrega</span>
+        <input type="file" (change)="seleccionarArchivo($event)" />
+      </label>
+
+      <div class="archivo" *ngIf="archivoEntrega">
+        <small>{{ archivoEntrega.name }}</small>
+        <button type="button" class="btn-secundario" (click)="limpiarArchivo()">Quitar</button>
+      </div>
+
+      <div class="modal-acciones">
+        <button type="button" class="btn-secundario" (click)="cerrarModalActividad()">Cancelar</button>
+        <button type="button" class="btn-principal" (click)="guardarActividadEnBorrador()">Agregar al borrador</button>
+      </div>
+    </section>
+  </div>
+</section>

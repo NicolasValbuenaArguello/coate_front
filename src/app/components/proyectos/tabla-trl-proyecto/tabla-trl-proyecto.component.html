@@ -1,0 +1,136 @@
+<section class="trl-proyecto">
+  <header class="encabezado">
+    <div>
+      <h2>Tabla TRL</h2>
+      <p *ngIf="tituloProyecto">{{ tituloProyecto }}</p>
+      <small *ngIf="proyectoId">Proyecto #{{ proyectoId }}</small>
+    </div>
+    <button type="button" class="btn-secundario" (click)="volverAlListado()">Volver al listado</button>
+  </header>
+
+  <p class="estado" *ngIf="cargando">Cargando registros TRL...</p>
+  <p class="estado error" *ngIf="error">{{ error }}</p>
+  <p class="estado exito" *ngIf="exito">{{ exito }}</p>
+
+  <section class="panel listado">
+    <div class="listado-head">
+      <h3>Matriz TRL (Lista de chequeo)</h3>
+      <div class="controles-head">
+        <select class="select-pregunta" [(ngModel)]="filtroPregunta" name="filtroPregunta">
+          <option [ngValue]="null">Todas las preguntas</option>
+          <option *ngFor="let opcion of opcionesPreguntas" [value]="opcion.value">{{ opcion.label }}</option>
+        </select>
+        <button type="button" class="btn-principal" [disabled]="guardando" (click)="guardarSeleccionados()">
+          {{ guardando ? 'Guardando...' : 'Guardar seleccionados' }}
+        </button>
+      </div>
+    </div>
+
+    <div class="tabla-wrapper">
+      <table>
+          <thead>
+            <tr>
+              <th>TRL</th>
+              <th>N</th>
+              <th>PREGUNTA</th>
+              <th>CUMPLE<br/>SI-NO</th>
+              <th>DOCUMENTO SOPORTE</th>
+              <th>OBSERVACION</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="fila-captura" *ngFor="let fila of filasFiltradas; let i = index">
+              <td>{{ fila.trl }}</td>
+              <td>{{ fila.numero_orden }}</td>
+              <td>
+                <p class="pregunta-cell">{{ fila.pregunta_trl }}</p>
+                <select
+                  class="select-estado-inline"
+                  [(ngModel)]="fila.estado_docuemento_entrega"
+                  [name]="'estado_' + i"
+                  (ngModelChange)="onFilaChange(fila)"
+                >
+                  <option *ngFor="let estado of estadosDocumento" [value]="estado">{{ estado }}</option>
+                </select>
+              </td>
+              <td class="cumple-cell">
+                <input
+                  type="checkbox"
+                  [(ngModel)]="fila.cumple_trl"
+                  [name]="'cumple_' + i"
+                  (ngModelChange)="onFilaChange(fila)"
+                />
+              </td>
+              <td>
+                <div
+                  class="dropzone"
+                  [class.arrastre]="fila.enArrastre"
+                  (dragover)="onDragOverDocumento($event, fila)"
+                  (dragleave)="onDragLeaveDocumento($event, fila)"
+                  (drop)="onDropDocumento($event, fila)"
+                >
+                  <p>Arrastra archivo o selecciona</p>
+                  <input
+                    class="input-archivo-oculto"
+                    type="file"
+                    [id]="'archivo_' + fila.trl + '_' + fila.numero_orden"
+                    (change)="seleccionarEvidencia($event, fila)"
+                  />
+                  <label class="selector-archivo" [for]="'archivo_' + fila.trl + '_' + fila.numero_orden">
+                    <span class="selector-archivo-titulo">Seleccionar documento</span>
+                    <small class="selector-archivo-sub">
+                      {{ fila.archivoLocal?.name || (fila.documento_evidencia ? 'Documento cargado en sistema' : 'Sin archivo seleccionado') }}
+                    </small>
+                  </label>
+                  <div class="documento-acciones">
+                    <button type="button" class="link-accion" *ngIf="tieneDocumento(fila)" (click)="abrirPreviewDocumento(fila)">
+                      Visualizar
+                    </button>
+                    <button type="button" class="link-accion peligro" *ngIf="fila.archivoLocal" (click)="quitarEvidencia(fila)">
+                      Quitar
+                    </button>
+                  </div>
+                </div>
+
+              </td>
+              <td>
+                <textarea
+                  rows="3"
+                  [(ngModel)]="fila.observaciones"
+                  [name]="'obs_' + i"
+                  placeholder="Observaciones"
+                  (ngModelChange)="onFilaChange(fila)"
+                ></textarea>
+              </td>
+            </tr>
+
+            <tr *ngIf="!filasFiltradas.length">
+              <td colspan="6" class="sin-registros">No hay filas de chequeo para este filtro.</td>
+            </tr>
+          </tbody>
+      </table>
+    </div>
+  </section>
+</section>
+
+<div class="modal-preview-backdrop" *ngIf="modalPreviewVisible" (click)="cerrarPreviewDocumento()">
+  <section class="modal-preview" (click)="$event.stopPropagation()">
+    <header class="modal-preview-head">
+      <h4>{{ modalPreviewTitulo || 'Vista de documento' }}</h4>
+      <button type="button" class="btn-cerrar" (click)="cerrarPreviewDocumento()">Cerrar</button>
+    </header>
+
+    <div class="modal-preview-body" *ngIf="modalPreviewUrl; else sinPreview">
+      <img *ngIf="modalPreviewEsImagen" [src]="modalPreviewUrl" alt="Vista previa" />
+      <iframe *ngIf="!modalPreviewEsImagen && modalPreviewEsPdf" [src]="modalPreviewResourceUrl" title="Documento"></iframe>
+      <div class="preview-no-embebible" *ngIf="!modalPreviewEsImagen && !modalPreviewEsPdf">
+        <p>Este tipo de archivo no se puede previsualizar directamente.</p>
+        <a [href]="modalPreviewUrl" target="_blank" rel="noopener">Abrir documento</a>
+      </div>
+    </div>
+
+    <ng-template #sinPreview>
+      <p>No fue posible cargar la vista previa.</p>
+    </ng-template>
+  </section>
+</div>

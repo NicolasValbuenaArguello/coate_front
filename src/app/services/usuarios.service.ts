@@ -9,6 +9,7 @@ import { environment } from '../../environments/environment';
 export class UsuariosService {
 
   private api = environment.api.usuariosBaseUrl;
+  private personalApi = environment.api.personalBaseUrl;
 
   constructor(private http: HttpClient) {}
 
@@ -58,6 +59,14 @@ export class UsuariosService {
 
   getPaginas(): Observable<any[]> {
     return this.http.get<any[]>(`${this.api}/paginas`);
+  }
+
+  getPersonalRegistros(): Observable<any[]> {
+    return this.http.get<any[]>(`${this.personalApi}/personal/registros`);
+  }
+
+  getAutofillUsuario(cc: number | string): Observable<any> {
+    return this.http.get<any>(`${this.api}/usuarios/autofill/${cc}`);
   }
 
   // ========================

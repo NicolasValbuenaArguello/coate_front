@@ -43,9 +43,35 @@ export class UsuariosComponent implements OnInit {
       return "assets/user.png";
     }
 
-    ruta=ruta.replace("uploads/","");
+    const rutaNormalizada = String(ruta)
+      .replace(/\\/g, '/')
+      .trim();
 
-    return `${this.servidorArchivos}/${ruta}`;
+    if (
+      rutaNormalizada.startsWith('http://') ||
+      rutaNormalizada.startsWith('https://') ||
+      rutaNormalizada.startsWith('data:')
+    ) {
+      return rutaNormalizada;
+    }
+
+    if (
+      rutaNormalizada.includes('/carpeta_matriz_documentos/fotos_personal/') ||
+      rutaNormalizada.startsWith('carpeta_matriz_documentos/fotos_personal/') ||
+      rutaNormalizada.includes('/fotos_personal/') ||
+      rutaNormalizada.startsWith('fotos_personal/')
+    ) {
+      const rutaMatriz = rutaNormalizada
+        .replace(/^.*carpeta_matriz_documentos\//, '')
+        .replace(/^\/?carpeta_matriz_documentos\//, '')
+        .replace(/^\/+/, '');
+
+      return `${this.servidorArchivos.replace('/files', '/files-matriz')}/${rutaMatriz}`;
+    }
+
+    const rutaLimpia = rutaNormalizada.replace("uploads/","");
+
+    return `${this.servidorArchivos}/${rutaLimpia}`;
   }
 
   /* =========================

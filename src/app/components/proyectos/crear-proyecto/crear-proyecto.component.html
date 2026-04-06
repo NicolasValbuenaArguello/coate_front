@@ -1,0 +1,224 @@
+<section class="crear-proyecto">
+  <header class="hero">
+    <div class="hero-copy">
+      <span class="eyebrow">Registro de proyectos</span>
+      <h1>{{ editando ? 'Edicion de Proyecto' : 'Creacion de Proyecto' }}</h1>
+      <p>
+        {{ editando
+          ? 'Actualice la informacion base, tecnica y operativa del proyecto seleccionado.'
+          : 'Diligencie la informacion base, tecnica y operativa del proyecto con una estructura alineada a la tabla proyectos.' }}
+      </p>
+    </div>
+
+    <div class="hero-panel">
+      <strong>{{ progresoFormulario }}%</strong>
+      <span>avance de campos clave</span>
+    </div>
+  </header>
+
+  <div class="alerta error" *ngIf="errorCatalogos">{{ errorCatalogos }}</div>
+  <p class="alerta" *ngIf="cargandoProyecto">Cargando informacion del proyecto...</p>
+
+  <form class="layout" [formGroup]="form" (ngSubmit)="guardarProyecto()">
+    <section class="card section-primary">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">Identificacion</span>
+          <h2>Datos base del proyecto</h2>
+        </div>
+      </div>
+
+      <div class="grid two">
+        <div class="campo">
+          <label for="unidad">Unidad</label>
+          <input id="unidad" type="text" formControlName="unidad" placeholder="Unidad responsable" />
+          <small class="campo-error" *ngIf="campoInvalido('unidad')">La unidad es obligatoria.</small>
+        </div>
+
+        <div class="campo">
+          <label for="numero_matricula">Numero de matricula</label>
+          <input id="numero_matricula" type="text" formControlName="numero_matricula" placeholder="Codigo unico del proyecto" />
+          <small class="campo-error" *ngIf="campoInvalido('numero_matricula')">El numero de matricula es obligatorio.</small>
+        </div>
+      </div>
+
+      <div class="grid one">
+        <div class="campo">
+          <label for="titulo">Titulo completo</label>
+          <textarea id="titulo" rows="3" formControlName="titulo" placeholder="Nombre formal del proyecto"></textarea>
+          <small class="campo-error" *ngIf="campoInvalido('titulo')">El titulo es obligatorio.</small>
+        </div>
+      </div>
+
+      <div class="grid two">
+        <div class="campo">
+          <label for="titulo_corto">Titulo corto</label>
+          <input id="titulo_corto" type="text" formControlName="titulo_corto" placeholder="Nombre breve para listados" />
+          <small class="campo-error" *ngIf="campoInvalido('titulo_corto')">El titulo corto es obligatorio.</small>
+        </div>
+
+        <div class="campo">
+          <label for="investigador_principal">Investigador principal</label>
+          <input id="investigador_principal" type="text" formControlName="investigador_principal" placeholder="Responsable principal" />
+          <small class="campo-error" *ngIf="campoInvalido('investigador_principal')">El investigador principal es obligatorio.</small>
+        </div>
+      </div>
+
+      <div class="grid three">
+        <div class="campo">
+          <label for="fecha_inicio">Fecha de inicio</label>
+          <input id="fecha_inicio" type="date" formControlName="fecha_inicio" />
+        </div>
+
+        <div class="campo">
+          <label for="tipo_proyecto">Tipo de proyecto</label>
+          <input id="tipo_proyecto" type="text" formControlName="tipo_proyecto" placeholder="Ej. Investigacion aplicada" />
+        </div>
+
+        <div class="campo">
+          <label for="trl">TRL</label>
+          <select id="trl" formControlName="trl">
+            <option value="">Seleccione</option>
+            <option *ngFor="let nivel of nivelesTrl" [value]="nivel">{{ nivel }}</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">Clasificacion</span>
+          <h2>Area, subarea y enfoque</h2>
+        </div>
+      </div>
+
+      <div class="grid three">
+        <div class="campo">
+          <label for="id_area">Area</label>
+          <select id="id_area" formControlName="id_area" [disabled]="cargandoCatalogos">
+            <option value="">Seleccione un area</option>
+            <option *ngFor="let area of areas" [value]="area.id">{{ area.nombre }}</option>
+          </select>
+        </div>
+
+        <div class="campo">
+          <label for="id_subarea">Subarea</label>
+          <select id="id_subarea" formControlName="id_subarea" [disabled]="!subareasFiltradas.length">
+            <option value="">Seleccione una subarea</option>
+            <option *ngFor="let subarea of subareasFiltradas" [value]="subarea.id">{{ subarea.nombre }}</option>
+          </select>
+        </div>
+
+        <div class="campo">
+          <label for="tiempo_ejecucion_meses">Tiempo de ejecucion en meses</label>
+          <input id="tiempo_ejecucion_meses" type="number" min="0" formControlName="tiempo_ejecucion_meses" />
+        </div>
+      </div>
+
+      <div class="grid two">
+        <div class="campo">
+          <label for="enfoque_investigativo">Enfoque investigativo</label>
+          <textarea id="enfoque_investigativo" rows="4" formControlName="enfoque_investigativo" placeholder="Explique el enfoque metodologico"></textarea>
+        </div>
+
+        <div class="campo">
+          <label for="objetivo_general">Objetivo general</label>
+          <textarea id="objetivo_general" rows="4" formControlName="objetivo_general" placeholder="Describa el objetivo general"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">Seguimiento</span>
+          <h2>Responsables y estado del proyecto</h2>
+        </div>
+      </div>
+
+      <div class="grid two">
+        <div class="campo">
+          <label for="responsable_seguimiento">Responsable de seguimiento</label>
+          <input id="responsable_seguimiento" type="text" formControlName="responsable_seguimiento" />
+        </div>
+
+        <div class="campo">
+          <label for="unidad_usuario_final">Unidad del usuario final</label>
+          <input id="unidad_usuario_final" type="text" formControlName="unidad_usuario_final" />
+        </div>
+      </div>
+
+      <div class="toggle-grid">
+        <label class="toggle-card">
+          <div>
+            <strong>Proyecto matriculado</strong>
+            <span>Marca si ya fue formalmente matriculado.</span>
+          </div>
+          <input type="checkbox" formControlName="proyeto_matriculado" />
+        </label>
+
+        <label class="toggle-card">
+          <div>
+            <strong>Fase de formulacion</strong>
+            <span>Indica si el proyecto sigue en formulacion.</span>
+          </div>
+          <input type="checkbox" formControlName="proyecto_fase_formulacion" />
+        </label>
+
+        <label class="toggle-card">
+          <div>
+            <strong>Otras iniciativas</strong>
+            <span>Activa si se relaciona con iniciativas adicionales.</span>
+          </div>
+          <input type="checkbox" formControlName="otras_iniciativas" />
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">Analisis</span>
+          <h2>Resumen, necesidad y contexto</h2>
+        </div>
+      </div>
+
+      <div class="grid one">
+        <div class="campo">
+          <label for="resumen">Resumen</label>
+          <textarea id="resumen" rows="5" formControlName="resumen" placeholder="Sintesis ejecutiva del proyecto"></textarea>
+        </div>
+      </div>
+
+      <div class="grid two">
+        <div class="campo">
+          <label for="identificacion_necesidad">Identificacion de la necesidad</label>
+          <textarea id="identificacion_necesidad" rows="4" formControlName="identificacion_necesidad"></textarea>
+        </div>
+
+        <div class="campo">
+          <label for="identificacion_usuario_final">Identificacion del usuario final</label>
+          <textarea id="identificacion_usuario_final" rows="4" formControlName="identificacion_usuario_final"></textarea>
+        </div>
+      </div>
+
+      <div class="grid one">
+        <div class="campo">
+          <label for="otro">Otro</label>
+          <textarea id="otro" rows="3" formControlName="otro" placeholder="Observaciones o datos complementarios"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <div class="alerta error" *ngIf="errorGuardado">{{ errorGuardado }}</div>
+    <div class="alerta success" *ngIf="exitoGuardado">{{ exitoGuardado }}</div>
+
+    <div class="actions">
+      <button *ngIf="editando" class="btn-secondary" type="button" (click)="volverAlListado()">Volver al listado</button>
+      <button class="btn-primary" type="submit" [disabled]="guardando">
+        {{ guardando ? 'Guardando proyecto...' : (editando ? 'Actualizar proyecto' : 'Guardar proyecto') }}
+      </button>
+    </div>
+  </form>
+</section>

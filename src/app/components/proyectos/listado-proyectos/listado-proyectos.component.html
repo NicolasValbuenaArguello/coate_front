@@ -1,0 +1,120 @@
+<section class="proyectos-listado">
+  <header class="encabezado">
+    <div>
+      <h2>Listado de proyectos</h2>
+      <p>Consulta, filtra y revisa la informacion principal de los proyectos registrados.</p>
+    </div>
+
+    <a class="btn-crear" routerLink="/proyectos/creacion">Nuevo proyecto</a>
+  </header>
+
+  <form class="filtros" (ngSubmit)="buscar()">
+    <input
+      type="text"
+      name="numero_matricula"
+      [(ngModel)]="filtros.numero_matricula"
+      placeholder="Numero de matricula"
+    />
+
+    <input
+      type="text"
+      name="titulo"
+      [(ngModel)]="filtros.titulo"
+      placeholder="Titulo o titulo corto"
+    />
+
+    <select
+      name="id_area"
+      [(ngModel)]="filtros.id_area"
+      (ngModelChange)="onAreaChange()"
+    >
+      <option [ngValue]="null">Todas las areas</option>
+      <option *ngFor="let area of areas" [ngValue]="area.id">{{ area.nombre }}</option>
+    </select>
+
+    <select
+      name="id_subarea"
+      [(ngModel)]="filtros.id_subarea"
+      [disabled]="!filtros.id_area"
+    >
+      <option [ngValue]="null">Todas las subareas</option>
+      <option *ngFor="let subarea of subareasFiltradas" [ngValue]="subarea.id">{{ subarea.nombre }}</option>
+    </select>
+
+    <input
+      type="date"
+      name="fecha_inicio_desde"
+      [(ngModel)]="filtros.fecha_inicio_desde"
+    />
+
+    <input
+      type="date"
+      name="fecha_inicio_hasta"
+      [(ngModel)]="filtros.fecha_inicio_hasta"
+    />
+
+    <div class="acciones-filtros">
+      <button type="submit" class="btn-buscar">Buscar</button>
+      <button type="button" class="btn-limpiar" (click)="limpiarFiltros()">Limpiar</button>
+    </div>
+  </form>
+
+  <p class="estado" *ngIf="cargando">Cargando proyectos...</p>
+  <p class="estado error" *ngIf="!cargando && error">{{ error }}</p>
+
+  <div class="tabla-wrapper" *ngIf="!cargando && !error">
+    <table *ngIf="proyectos.length; else sinResultados">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Matricula</th>
+          <th>Titulo</th>
+          <th>Investigador</th>
+          <th>Area</th>
+          <th>Subarea</th>
+          <th>TRL</th>
+          <th>Fecha inicio</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let proyecto of proyectos; trackBy: trackByProyecto">
+          <td>{{ proyecto.id }}</td>
+          <td>{{ proyecto.numero_matricula || 'N/A' }}</td>
+          <td>
+            <strong>{{ proyecto.titulo }}</strong>
+            <small>{{ proyecto.titulo_corto }}</small>
+          </td>
+          <td>{{ proyecto.investigador_principal || 'Sin asignar' }}</td>
+          <td>{{ proyecto.area || 'Sin area' }}</td>
+          <td>{{ proyecto.subarea || 'Sin subarea' }}</td>
+          <td>{{ proyecto.trl ?? '-' }}</td>
+          <td>{{ formatearFecha(proyecto.fecha_inicio) }}</td>
+          <td>
+            <div class="acciones-celda" (click)="$event.stopPropagation()">
+              <button
+                type="button"
+                class="btn-menu-contextual"
+                (click)="toggleMenuContextual($event, proyecto.id)"
+                aria-label="Abrir menu de acciones"
+              >
+                ⋮
+              </button>
+
+              <div class="menu-contextual" *ngIf="menuAbiertoProyectoId === proyecto.id">
+                <button type="button" (click)="editarProyecto($event, proyecto.id)">Editar informacion</button>
+                <button type="button" (click)="subirDocumentacionSoporte($event, proyecto.id)">Subir documentacion soporte</button>
+                <button type="button" (click)="abrirDiagramaGantt($event, proyecto.id)">Diagrama de Gantt</button>
+                <button type="button" (click)="abrirModuloTrl($event, proyecto.id)">TRL</button>
+              </div>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <ng-template #sinResultados>
+      <p class="estado">No se encontraron proyectos con los filtros actuales.</p>
+    </ng-template>
+  </div>
+</section>

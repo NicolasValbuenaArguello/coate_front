@@ -6,15 +6,29 @@ import { catchError, forkJoin, of } from 'rxjs';
 import { PermisoService } from '../../../services/permiso.service';
 import {
   CursoCombate,
+  FotoPersonalCarrusel,
   Grado,
   HijoPayload,
+  MedallaPayload,
   PersonalNovedadPayload,
+  PersonalNovedadDetalle,
   PersonalNovedadResumen,
   PersonalNovedadesService,
   Unidad
 } from '../../../services/personal-novedades.service';
 
-type ModalTipo = 'grado' | 'unidad' | 'curso' | 'hijo' | 'fotos' | 'registros' | null;
+type ModalTipo =
+  | 'grado'
+  | 'unidad'
+  | 'curso'
+  | 'hijo'
+  | 'medalla'
+  | 'fotos'
+  | 'registros'
+  | 'detalle-registro'
+  | 'editar-registro'
+  | 'visor-foto'
+  | null;
 
 interface FotoSeleccionada {
   archivo: File;
@@ -40,23 +54,32 @@ export class CarguePersonalCoateComponent implements OnInit {
   errorCatalogos = '';
   errorGuardado = '';
   errorModal = '';
+  cursoSeleccionActual = '';
 
   grados: Grado[] = [];
   unidades: Unidad[] = [];
   cursosCatalogo: CursoCombate[] = [];
   registrosPersonal: PersonalNovedadResumen[] = [];
+  fotosRegistros: FotoPersonalCarrusel[] = [];
+  registroDetalle: PersonalNovedadResumen | null = null;
+  detalleRegistroCompleto: PersonalNovedadDetalle | null = null;
+  registroEditando: PersonalNovedadResumen | null = null;
+  cargandoDetalleRegistro = false;
+  fotoActiva: { url: string; nombre: string } | null = null;
+  arrastrandoFotos = false;
 
   cursosSeleccionados: CursoCombate[] = [];
   hijosRegistrados: HijoPayload[] = [];
+  medallasRegistradas: MedallaPayload[] = [];
   fotosSeleccionadas: FotoSeleccionada[] = [];
 
   readonly nivelesUnidad = ['EJC', 'DIV', 'BR', 'BAT', 'CIA', 'OTRA'];
-  readonly relacionMandoOpciones = ['Orgánico', 'Agregado', 'Apoyo', 'Comisión', 'Temporal'];
-  readonly sexoOpciones = ['Masculino', 'Femenino', 'Otro'];
+  readonly relacionMandoOpciones = ['TITULAR', 'AGREGADO', 'COMISION', 'VACACIONES', 'LICENCIA', 'INCAPACIDAD', 'OTRO'];
+  readonly sexoOpciones = ['MASCULINO', 'FEMENINO', 'OTRO'];
   readonly rhOpciones = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
-  readonly estadoCivilOpciones = ['Soltero', 'Casado', 'Unión libre', 'Divorciado', 'Viudo'];
-  readonly escolaridadOpciones = ['Primaria', 'Bachiller', 'Técnico', 'Tecnólogo', 'Profesional', 'Posgrado'];
-  readonly actitudOpciones = ['Apto', 'Con restricciones', 'No apto', 'En evaluación'];
+  readonly estadoCivilOpciones = ['SOLTERO(A)', 'CASADO(A)', 'UNION LIBRE', 'DIVORCIADO(A)', 'VIUDO(A)'];
+  readonly escolaridadOpciones = ['PRIMARIA', 'BACHILLERATO', 'TECNICO', 'TECNOLOGO', 'PROFESIONAL', 'ESPECIALIZACION', 'MAESTRIA', 'DOCTORADO'];
+  readonly actitudOpciones = ['APTO', 'NO APTO', 'APTO CON RESTRICCION', 'EN VALORACION'];
 
   form = this.fb.group({
     id_grado: ['', Validators.required],
@@ -110,6 +133,33 @@ export class CarguePersonalCoateComponent implements OnInit {
     edad: [0]
   });
 
+  medallaForm = this.fb.group({
+    nombre: ['', Validators.required],
+    fecha_adquisicion: [''],
+    descripcion: ['']
+  });
+
+  editForm = this.fb.group({
+    apellidos_nombres: ['', Validators.required],
+    cc: [''],
+    relacion_mando: [''],
+    ciclo: [''],
+    actividad: [''],
+    ubicacion: [''],
+    cargo_especialidad: [''],
+    sexo: [''],
+    telefono: [''],
+    rh: [''],
+    estado_civil: [''],
+    escolaridad: [''],
+    correo_personal: [''],
+    correo_institucional: [''],
+    fecha_inicio_novedad: [''],
+    fecha_termino_novedad: [''],
+    unidad_usuario: [''],
+    nivel_unidad: ['']
+  });
+
   constructor(
     private permisoService: PermisoService,
     private personalNovedadesService: PersonalNovedadesService
@@ -141,7 +191,66 @@ export class CarguePersonalCoateComponent implements OnInit {
     return this.hijosRegistrados.length;
   }
 
-  abrirModal(tipo: Exclude<ModalTipo, null | 'registros'>): void {
+  get totalMedallas(): number {
+    return this.medallasRegistradas.length;
+  }
+
+  get cursosDisponibles(): CursoCombate[] {
+    return this.cursosCatalogo.filter(
+      (curso) => !this.cursosSeleccionados.some((seleccionado) => seleccionado.id === curso.id)
+    );
+  }
+
+  get fotosDetalleRegistro(): FotoPersonalCarrusel[] {
+    if (!this.registroDetalle) {
+      return [];
+    }
+
+    return this.fotosRegistros.filter(
+      (foto) => foto.id_personal_novedad === this.registroDetalle?.id && !!foto.foto
+    );
+  }
+
+  get hijosDetalleRegistro(): HijoPayload[] {
+    return this.detalleRegistroCompleto?.hijos ?? [];
+  }
+
+  get cursosDetalleRegistro() {
+    return this.detalleRegistroCompleto?.cursos ?? [];
+  }
+
+  get medallasDetalleRegistro(): MedallaPayload[] {
+    return this.detalleRegistroCompleto?.medallas ?? [];
+  }
+
+  get totalHijosDetalle(): number {
+    const totalResumen = this.detalleVista?.total_hijos ?? this.registroDetalle?.total_hijos ?? 0;
+    return Math.max(totalResumen, this.hijosDetalleRegistro.length);
+  }
+
+  get totalCursosDetalle(): number {
+    const totalResumen = this.detalleVista?.total_cursos ?? this.registroDetalle?.total_cursos ?? 0;
+    return Math.max(totalResumen, this.cursosDetalleRegistro.length);
+  }
+
+  get totalFotosDetalle(): number {
+    const totalResumen = this.detalleVista?.total_fotos ?? this.registroDetalle?.total_fotos ?? 0;
+    return Math.max(totalResumen, this.fotosDetalleRegistro.length);
+  }
+
+  get totalMedallasDetalle(): number {
+    return this.medallasDetalleRegistro.length;
+  }
+
+  get detalleVista(): PersonalNovedadDetalle | PersonalNovedadResumen | null {
+    return this.detalleRegistroCompleto ?? this.registroDetalle;
+  }
+
+  get detalleRegistroExtendidoDisponible(): boolean {
+    return !!this.detalleRegistroCompleto;
+  }
+
+  abrirModal(tipo: Exclude<ModalTipo, null | 'registros' | 'detalle-registro' | 'visor-foto'>): void {
     this.modalActivo = tipo;
     this.errorModal = '';
 
@@ -160,6 +269,10 @@ export class CarguePersonalCoateComponent implements OnInit {
     if (tipo === 'hijo') {
       this.hijoForm.reset({ nombre_completo: '', fecha_nacimiento: '', grado_estudio: '', edad: 0 });
     }
+
+    if (tipo === 'medalla') {
+      this.medallaForm.reset({ nombre: '', fecha_adquisicion: '', descripcion: '' });
+    }
   }
 
   abrirRegistros(): void {
@@ -171,11 +284,17 @@ export class CarguePersonalCoateComponent implements OnInit {
     this.modalActivo = 'registros';
     this.cargandoRegistros = true;
     this.registrosPersonal = [];
+    this.fotosRegistros = [];
+    this.registroDetalle = null;
     this.errorModal = '';
 
-    this.personalNovedadesService.getPersonalNovedades().subscribe({
-      next: (registros) => {
+    forkJoin({
+      registros: this.personalNovedadesService.getPersonalNovedades(),
+      fotos: this.personalNovedadesService.getFotosPersonal().pipe(catchError(() => of([])))
+    }).subscribe({
+      next: ({ registros, fotos }) => {
         this.registrosPersonal = Array.isArray(registros) ? registros : [];
+        this.fotosRegistros = Array.isArray(fotos) ? fotos : [];
         this.cargandoRegistros = false;
       },
       error: () => {
@@ -185,9 +304,173 @@ export class CarguePersonalCoateComponent implements OnInit {
     });
   }
 
+  abrirDetalleRegistro(registro: PersonalNovedadResumen): void {
+    this.registroDetalle = registro;
+    this.detalleRegistroCompleto = null;
+    this.cargandoDetalleRegistro = true;
+    this.modalActivo = 'detalle-registro';
+    this.errorModal = '';
+
+    this.personalNovedadesService.getPersonalNovedadDetalle(registro.id).subscribe({
+      next: (detalle) => {
+        this.detalleRegistroCompleto = detalle;
+        this.cargandoDetalleRegistro = false;
+      },
+      error: () => {
+        this.detalleRegistroCompleto = {
+          ...registro,
+          hijos: [],
+          cursos: [],
+          medallas: []
+        };
+        this.cargandoDetalleRegistro = false;
+      }
+    });
+  }
+
+  volverARegistros(): void {
+    this.modalActivo = 'registros';
+    this.registroDetalle = null;
+    this.detalleRegistroCompleto = null;
+    this.cargandoDetalleRegistro = false;
+  }
+
+  abrirEditarRegistro(registro: PersonalNovedadResumen): void {
+    this.registroEditando = registro;
+    this.errorModal = '';
+    this.editForm.reset({
+      apellidos_nombres: registro.apellidos_nombres || '',
+      cc: String(registro.cc || ''),
+      relacion_mando: registro.relacion_mando || '',
+      ciclo: registro.ciclo || '',
+      actividad: registro.actividad || '',
+      ubicacion: registro.ubicacion || '',
+      cargo_especialidad: registro.cargo_especialidad || '',
+      sexo: registro.sexo || '',
+      telefono: String(registro.telefono || ''),
+      rh: registro.rh || '',
+      estado_civil: registro.estado_civil || '',
+      escolaridad: registro.escolaridad || '',
+      correo_personal: registro.correo_personal || '',
+      correo_institucional: registro.correo_institucional || '',
+      fecha_inicio_novedad: registro.fecha_inicio_novedad || '',
+      fecha_termino_novedad: registro.fecha_termino_novedad || '',
+      unidad_usuario: registro.unidad_usuario || '',
+      nivel_unidad: registro.nivel_unidad || ''
+    });
+    this.modalActivo = 'editar-registro';
+  }
+
+  guardarEdicionRegistro(): void {
+    if (!this.registroEditando) {
+      return;
+    }
+
+    if (this.editForm.invalid) {
+      this.editForm.markAllAsTouched();
+      this.errorModal = 'Revise los campos obligatorios antes de guardar.';
+      return;
+    }
+
+    const value = this.editForm.getRawValue();
+    const actualizado: PersonalNovedadResumen = {
+      ...this.registroEditando,
+      apellidos_nombres: String(value.apellidos_nombres || '').trim(),
+      cc: Number(value.cc || 0),
+      relacion_mando: String(value.relacion_mando || '').trim(),
+      ciclo: String(value.ciclo || '').trim(),
+      actividad: String(value.actividad || '').trim(),
+      ubicacion: String(value.ubicacion || '').trim(),
+      cargo_especialidad: String(value.cargo_especialidad || '').trim(),
+      sexo: String(value.sexo || '').trim(),
+      telefono: String(value.telefono || '').trim(),
+      rh: String(value.rh || '').trim(),
+      estado_civil: String(value.estado_civil || '').trim(),
+      escolaridad: String(value.escolaridad || '').trim(),
+      correo_personal: String(value.correo_personal || '').trim(),
+      correo_institucional: String(value.correo_institucional || '').trim(),
+      fecha_inicio_novedad: String(value.fecha_inicio_novedad || '').trim(),
+      fecha_termino_novedad: String(value.fecha_termino_novedad || '').trim(),
+      unidad_usuario: String(value.unidad_usuario || '').trim(),
+      nivel_unidad: String(value.nivel_unidad || '').trim()
+    };
+
+    this.registrosPersonal = this.registrosPersonal.map((item) =>
+      item.id === actualizado.id ? actualizado : item
+    );
+
+    if (this.registroDetalle?.id === actualizado.id) {
+      this.registroDetalle = actualizado;
+    }
+
+    if (this.detalleRegistroCompleto?.id === actualizado.id) {
+      this.detalleRegistroCompleto = {
+        ...this.detalleRegistroCompleto,
+        ...actualizado
+      };
+    }
+
+    this.registroEditando = actualizado;
+    this.mensaje = 'Cambios actualizados en la vista actual del registro.';
+    this.modalActivo = 'registros';
+  }
+
+  abrirVisorFoto(url: string, nombre: string): void {
+    this.fotoActiva = { url, nombre };
+    this.modalActivo = 'visor-foto';
+  }
+
+  descargarFotoActiva(): void {
+    if (!this.fotoActiva) {
+      return;
+    }
+
+    const anchor = document.createElement('a');
+    anchor.href = this.fotoActiva.url;
+    anchor.download = this.fotoActiva.nombre || 'foto-personal';
+    anchor.target = '_blank';
+    anchor.rel = 'noopener';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+  }
+
+  descargarFoto(url: string, nombre: string): void {
+    if (!url) {
+      return;
+    }
+
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = nombre || 'foto-personal';
+    anchor.target = '_blank';
+    anchor.rel = 'noopener';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+  }
+
+  descargarFotosSeleccionadas(): void {
+    this.fotosSeleccionadas.forEach((foto) => {
+      this.descargarFoto(foto.previewUrl, foto.archivo.name);
+    });
+  }
+
+  descargarFotosDetalle(): void {
+    this.fotosDetalleRegistro.forEach((foto) => {
+      this.descargarFoto(foto.foto || '', foto.nombre || `foto-${foto.id_foto}`);
+    });
+  }
+
   cerrarModal(): void {
     this.modalActivo = null;
     this.errorModal = '';
+    this.registroDetalle = null;
+    this.detalleRegistroCompleto = null;
+    this.registroEditando = null;
+    this.cargandoDetalleRegistro = false;
+    this.fotoActiva = null;
+    this.arrastrandoFotos = false;
   }
 
   guardarPersonal(): void {
@@ -235,30 +518,25 @@ export class CarguePersonalCoateComponent implements OnInit {
       unidad_usuario: String(rawValue.unidad_usuario || '').trim()
     };
 
-    const formData = new FormData();
-
-    Object.entries(payload).forEach(([key, value]) => {
-      formData.append(key, value === null || value === undefined ? '' : String(value));
-    });
-
-    formData.append('cursos_relacionados', JSON.stringify(this.cursosSeleccionados));
-    formData.append('hijos_relacionados', JSON.stringify(this.hijosRegistrados));
-
-    this.fotosSeleccionadas.forEach((foto) => {
-      formData.append('fotos', foto.archivo, foto.archivo.name);
-    });
-
-    this.personalNovedadesService.crearPersonalNovedad(formData).subscribe({
-      next: () => {
-        this.guardando = false;
-        this.mensaje = 'Cargue de personal Coate guardado correctamente.';
-        this.resetFormulario();
-      },
-      error: () => {
-        this.guardando = false;
-        this.errorGuardado = 'No se pudo guardar el cargue. Verifique el contrato del endpoint /api/personal-novedades.';
-      }
-    });
+    this.personalNovedadesService
+      .crearPersonalNovedad(
+        payload,
+        this.cursosSeleccionados,
+        this.hijosRegistrados,
+        this.medallasRegistradas,
+        this.fotosSeleccionadas.map((foto) => foto.archivo)
+      )
+      .subscribe({
+        next: () => {
+          this.guardando = false;
+          this.mensaje = 'Cargue de personal Coate guardado correctamente.';
+          this.resetFormulario();
+        },
+        error: () => {
+          this.guardando = false;
+          this.errorGuardado = 'No se pudo guardar el cargue. Verifique el contrato del endpoint /api/personal.';
+        }
+      });
   }
 
   guardarGrado(): void {
@@ -346,8 +624,35 @@ export class CarguePersonalCoateComponent implements OnInit {
     this.cerrarModal();
   }
 
-  agregarCursoSeleccionado(cursoId: string): void {
-    const curso = this.cursosCatalogo.find((item) => String(item.id) === cursoId);
+  guardarMedalla(): void {
+    if (this.medallaForm.invalid) {
+      this.medallaForm.markAllAsTouched();
+      this.errorModal = 'Complete los datos de la medalla.';
+      return;
+    }
+
+    const value = this.medallaForm.getRawValue();
+    const payload: MedallaPayload = {
+      nombre: String(value.nombre || '').trim(),
+      fecha_adquisicion: String(value.fecha_adquisicion || '').trim(),
+      descripcion: String(value.descripcion || '').trim()
+    };
+
+    if (!payload.nombre) {
+      this.errorModal = 'El nombre de la medalla es obligatorio.';
+      return;
+    }
+
+    this.medallasRegistradas = [...this.medallasRegistradas, payload];
+    this.cerrarModal();
+  }
+
+  agregarCursoSeleccionado(): void {
+    if (!this.cursoSeleccionActual) {
+      return;
+    }
+
+    const curso = this.cursosCatalogo.find((item) => String(item.id) === this.cursoSeleccionActual);
 
     if (!curso) {
       return;
@@ -355,10 +660,12 @@ export class CarguePersonalCoateComponent implements OnInit {
 
     const yaExiste = this.cursosSeleccionados.some((item) => item.id === curso.id);
     if (yaExiste) {
+      this.cursoSeleccionActual = '';
       return;
     }
 
     this.cursosSeleccionados = [...this.cursosSeleccionados, curso];
+    this.cursoSeleccionActual = '';
   }
 
   removerCurso(cursoId: number): void {
@@ -369,21 +676,34 @@ export class CarguePersonalCoateComponent implements OnInit {
     this.hijosRegistrados = this.hijosRegistrados.filter((_, itemIndex) => itemIndex !== index);
   }
 
+  removerMedalla(index: number): void {
+    this.medallasRegistradas = this.medallasRegistradas.filter((_, itemIndex) => itemIndex !== index);
+  }
+
   onFotosSeleccionadas(event: Event): void {
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
-
-    files.forEach((file) => {
-      this.fotosSeleccionadas = [
-        ...this.fotosSeleccionadas,
-        {
-          archivo: file,
-          previewUrl: URL.createObjectURL(file)
-        }
-      ];
-    });
-
+    this.agregarFotos(files);
     input.value = '';
+  }
+
+  onDragOverFotos(event: DragEvent): void {
+    event.preventDefault();
+    this.arrastrandoFotos = true;
+  }
+
+  onDragLeaveFotos(event: DragEvent): void {
+    event.preventDefault();
+    this.arrastrandoFotos = false;
+  }
+
+  onDropFotos(event: DragEvent): void {
+    event.preventDefault();
+    this.arrastrandoFotos = false;
+    const files = Array.from(event.dataTransfer?.files ?? []).filter((file) =>
+      file.type.startsWith('image/')
+    );
+    this.agregarFotos(files);
   }
 
   removerFoto(index: number): void {
@@ -401,6 +721,14 @@ export class CarguePersonalCoateComponent implements OnInit {
 
   trackById(_: number, item: { id: number }): number {
     return item.id;
+  }
+
+  trackByTexto(_: number, item: string): string {
+    return item;
+  }
+
+  trackByNombreCompleto(_: number, item: { nombre_completo: string }): string {
+    return item.nombre_completo;
   }
 
   private cargarCatalogos(): void {
@@ -422,6 +750,33 @@ export class CarguePersonalCoateComponent implements OnInit {
         this.cargandoCatalogos = false;
         this.errorCatalogos = 'No se pudieron cargar los catálogos del formulario.';
       }
+    });
+  }
+
+  private agregarFotos(files: File[]): void {
+    files.forEach((file) => {
+      if (!file.type.startsWith('image/')) {
+        return;
+      }
+
+      const yaExiste = this.fotosSeleccionadas.some(
+        (foto) =>
+          foto.archivo.name === file.name &&
+          foto.archivo.size === file.size &&
+          foto.archivo.lastModified === file.lastModified
+      );
+
+      if (yaExiste) {
+        return;
+      }
+
+      this.fotosSeleccionadas = [
+        ...this.fotosSeleccionadas,
+        {
+          archivo: file,
+          previewUrl: URL.createObjectURL(file)
+        }
+      ];
     });
   }
 
@@ -454,8 +809,10 @@ export class CarguePersonalCoateComponent implements OnInit {
       unidad_usuario: ''
     });
 
+    this.cursoSeleccionActual = '';
     this.cursosSeleccionados = [];
     this.hijosRegistrados = [];
+    this.medallasRegistradas = [];
     this.fotosSeleccionadas.forEach((foto) => URL.revokeObjectURL(foto.previewUrl));
     this.fotosSeleccionadas = [];
   }

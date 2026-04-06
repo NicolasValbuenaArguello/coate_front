@@ -5,9 +5,9 @@
 <div class="usuario-header">
 
 <img 
-[src]="obtenerFoto(u.foto)" 
+[src]="obtenerFoto(u.foto || u.foto_path)" 
 class="foto"
-(click)="verFoto(u.foto)"
+(click)="verFoto(u.foto || u.foto_path)"
 >
 
 <div class="datos">
@@ -20,7 +20,7 @@ class="foto"
 <span><b>Rol:</b> {{u.rol}}</span>
 <span><b>Grado:</b> {{u.grado}}</span>
 <span><b>Nivel unidad:</b> {{u.nivel_unidad || 'Sin definir'}}</span>
-<span><b>Unidad:</b> {{u.unidad || u.batallon || u.brigada || u.division || 'Sin definir'}}</span>
+<span><b>Unidad:</b> {{u.unidad_usuario || u.unidad || 'Sin definir'}}</span>
 </div>
 
 </div>

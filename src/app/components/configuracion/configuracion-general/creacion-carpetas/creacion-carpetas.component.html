@@ -1,37 +1,247 @@
 <section class="creacion-carpetas">
   <header class="hero">
     <div class="hero-copy">
-      <span class="eyebrow">Estructura documental</span>
-      <h1>Creacion de Carpetas</h1>
+      <span class="eyebrow">Servidor 8004</span>
+      <h1>Carpetas Matriz Documental</h1>
       <p>
-        Prepare este modulo para centralizar la definicion, clasificacion y administracion de carpetas
-        dentro de la configuracion general.
+        Este modulo ahora consume el backend real de carpetas, registra la carpeta matriz en base de datos y
+        disco, y presenta una vista elegante para navegar carpetas, documentos y subcarpetas.
       </p>
     </div>
 
     <div class="hero-badge">
-      <strong>Base Lista</strong>
-      <span>espacio preparado para crecer</span>
+      <strong>Backend sincronizado</strong>
+      <span>POST `/api/carpetas` y GET `/api/carpetas/arbol`</span>
     </div>
   </header>
 
-  <section class="cards-grid">
-    <article class="content-card">
-      <span class="card-kicker">Estado actual</span>
-      <h2>Modulo base creado</h2>
-      <p>
-        La estructura del componente ya esta lista para incorporar formularios, listados, reglas de negocio
-        y consumo de servicios.
-      </p>
+  <section class="dashboard-grid">
+    <article class="content-card form-card">
+      <div class="section-head">
+        <div>
+          <span class="card-kicker">Registro maestro</span>
+          <h2>Crear carpeta matriz</h2>
+        </div>
+        <span class="status-pill">{{ form.get('estado')?.value ? 'Activa' : 'Inactiva' }}</span>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="crearCarpeta()" class="carpeta-form">
+        <div class="campo">
+          <label for="nombre">Nombre</label>
+          <input id="nombre" type="text" formControlName="nombre" placeholder="Ej. Gestion documental coate" />
+          <small class="campo-error" *ngIf="campoInvalido('nombre')">
+            El nombre es obligatorio y admite hasta 150 caracteres.
+          </small>
+        </div>
+
+        <div class="campo">
+          <label for="descripcion">Descripcion</label>
+          <textarea
+            id="descripcion"
+            formControlName="descripcion"
+            rows="4"
+            placeholder="Explique el uso funcional de esta carpeta matriz."
+          ></textarea>
+          <small class="campo-error" *ngIf="campoInvalido('descripcion')">
+            La descripcion no puede exceder 500 caracteres.
+          </small>
+        </div>
+
+        <label class="switch-card">
+          <div class="switch-copy">
+            <strong>Estado de activacion</strong>
+            <span>Si queda activa, el backend la tratara como la carpeta matriz vigente.</span>
+          </div>
+          <input type="checkbox" formControlName="estado" />
+        </label>
+
+        <div class="mensaje error" *ngIf="errorGuardado">{{ errorGuardado }}</div>
+        <div class="mensaje success" *ngIf="exitoGuardado">{{ exitoGuardado }}</div>
+
+        <div class="actions">
+          <button type="submit" class="primary-btn" [disabled]="guardando">
+            {{ guardando ? 'Guardando...' : 'Crear carpeta matriz' }}
+          </button>
+
+          <button type="button" class="secondary-btn" (click)="cargarEstructura()" [disabled]="cargando">
+            {{ cargando ? 'Actualizando...' : 'Recargar estructura' }}
+          </button>
+        </div>
+      </form>
     </article>
 
-    <article class="content-card feature-card">
-      <span class="card-kicker">Proxima evolucion</span>
+    <article class="content-card metrics-card">
+      <span class="card-kicker">Panorama actual</span>
+      <h2>Estructura viva del repositorio documental</h2>
+
+      <div class="metrics-grid">
+        <div class="metric">
+          <strong>{{ totalCarpetas }}</strong>
+          <span>Carpetas matriz</span>
+        </div>
+
+        <div class="metric">
+          <strong>{{ totalDocumentos }}</strong>
+          <span>Documentos</span>
+        </div>
+
+        <div class="metric">
+          <strong>{{ totalSubcarpetas }}</strong>
+          <span>Subcarpetas</span>
+        </div>
+      </div>
+
       <ul class="feature-list">
-        <li>Creacion jerarquica de carpetas</li>
-        <li>Asignacion de permisos por estructura</li>
-        <li>Reglas de nomenclatura y trazabilidad</li>
+        <li>Preparado para crecer a varios niveles con nodos hijos recursivos.</li>
+        <li>Compatible con la estructura actual: carpeta matriz, documentos y subcarpetas.</li>
+        <li>Listo para extenderse si el backend agrega mas profundidades en el arbol.</li>
       </ul>
     </article>
+  </section>
+
+  <section class="content-card registry-card">
+    <div class="section-head">
+      <div>
+        <span class="card-kicker">Carpetas registradas</span>
+        <h2>Catalogo principal</h2>
+      </div>
+      <span class="status-pill neutral">{{ carpetas.length }} registros</span>
+    </div>
+
+    <div class="mensaje error" *ngIf="errorCarga">{{ errorCarga }}</div>
+    <div class="tree-loading" *ngIf="cargando">Cargando carpetas del servidor...</div>
+
+    <div class="empty-state" *ngIf="!cargando && !errorCarga && !carpetas.length">
+      <strong>No hay carpetas matriz registradas.</strong>
+      <span>Cuando se creen registros en el backend, aqui se mostraran con su ruta y fecha.</span>
+    </div>
+
+    <div class="registry-grid" *ngIf="!cargando && carpetas.length">
+      <article class="registry-item" *ngFor="let carpeta of carpetas; trackBy: trackByNodo">
+        <div class="registry-head">
+          <div>
+            <span class="node-type">Carpeta matriz</span>
+            <h3>{{ carpeta.nombre }}</h3>
+          </div>
+          <span class="node-state" [class.inactive]="!carpeta.estado">
+            {{ carpeta.estado ? 'Activa' : 'Inactiva' }}
+          </span>
+        </div>
+
+        <p>{{ carpeta.descripcion || 'Sin descripcion registrada.' }}</p>
+
+        <div class="registry-meta">
+          <span>{{ carpeta.ruta || 'Sin ruta' }}</span>
+          <span>{{ formatearFecha(carpeta.creadoEn) }}</span>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="content-card tree-card">
+    <div class="section-head">
+      <div>
+        <span class="card-kicker">Explorador documental</span>
+        <h2>Arbol de carpetas, documentos y subcarpetas</h2>
+      </div>
+      <span class="status-pill neutral">{{ profundidadMaxima }} niveles</span>
+    </div>
+
+    <div class="explorer-toolbar">
+      <div class="explorer-actions">
+        <button type="button" class="toolbar-btn" (click)="cargarEstructura()" [disabled]="cargando">
+          Actualizar
+        </button>
+        <span class="toolbar-dot"></span>
+        <span class="toolbar-info">{{ totalCarpetas }} carpetas</span>
+        <span class="toolbar-info">{{ totalDocumentos }} documentos</span>
+        <span class="toolbar-info">{{ totalSubcarpetas }} subcarpetas</span>
+      </div>
+
+      <div class="explorer-status">
+        <span class="toolbar-info">{{ nodoSeleccionado ? '1 elemento seleccionado' : 'Sin seleccion' }}</span>
+      </div>
+    </div>
+
+    <div class="empty-state" *ngIf="!cargando && !errorCarga && !arbol.length">
+      <strong>No hay estructura jerarquica disponible.</strong>
+      <span>El arbol aparecera aqui cuando existan carpetas activas y contenido asociado.</span>
+    </div>
+
+    <ng-container *ngIf="!cargando && arbol.length">
+      <div class="tree-table-head">
+        <div>Nombre</div>
+        <div>Tipo</div>
+        <div>Ruta</div>
+        <div>Estado</div>
+      </div>
+
+      <ng-template #nodoTree let-nodos>
+        <div class="tree-level">
+          <div class="tree-node" *ngFor="let nodo of nodos; trackBy: trackByNodo">
+            <div class="tree-branch" [class.open]="estaExpandido(nodo)">
+              <button
+                type="button"
+                class="tree-card-node"
+                [class.is-document]="nodo.tipo === 'documento'"
+                [class.is-subfolder]="nodo.tipo === 'subcarpeta'"
+                [class.is-clickable]="tieneHijos(nodo)"
+                [class.is-selected]="esNodoSeleccionado(nodo)"
+                (click)="toggleNodo(nodo)"
+              >
+                <div class="tree-row">
+                  <div class="tree-cell tree-cell-name" [style.paddingLeft.px]="nodo.nivel * 18">
+                    <span class="tree-toggle" [class.placeholder]="!tieneHijos(nodo)">
+                      {{ tieneHijos(nodo) ? (estaExpandido(nodo) ? 'v' : '>') : '-' }}
+                    </span>
+
+                    <span
+                      class="tree-icon"
+                      [class.folder-icon]="nodo.tipo === 'carpeta'"
+                      [class.document-icon]="nodo.tipo === 'documento'"
+                      [class.subfolder-icon]="nodo.tipo === 'subcarpeta'"
+                    ></span>
+
+                    <div class="tree-copy">
+                      <h3 [title]="formatearTextoArbol(nodo.nombre)">{{ formatearTextoArbol(nodo.nombre) }}</h3>
+                      <p *ngIf="nodo.descripcion" class="tree-description" [title]="formatearTextoArbol(nodo.descripcion)">
+                        {{ formatearTextoArbol(nodo.descripcion) }}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div class="tree-cell tree-cell-type">
+                    <span class="node-type" [class.doc-chip]="nodo.tipo === 'documento'" [class.sub-chip]="nodo.tipo === 'subcarpeta'">
+                      {{ etiquetaTipo(nodo.tipo) }}
+                    </span>
+                  </div>
+
+                  <div class="tree-cell tree-cell-route">
+                    <span class="tree-route" [title]="formatearRutaArbol(nodo.ruta || 'Sin ruta')">
+                      {{ formatearRutaArbol(nodo.ruta || 'Sin ruta') }}
+                    </span>
+                  </div>
+
+                  <div class="tree-cell tree-cell-state">
+                    <span class="node-state" *ngIf="nodo.tipo === 'carpeta'" [class.inactive]="!nodo.estado">
+                      {{ nodo.estado ? 'Activa' : 'Inactiva' }}
+                    </span>
+                    <span class="tree-badge compact" *ngIf="nodo.tipo !== 'carpeta'">
+                      {{ nodo.hijos.length ? (nodo.hijos.length + ' hijos') : 'Sin hijos' }}
+                    </span>
+                  </div>
+                </div>
+              </button>
+
+              <ng-container *ngIf="tieneHijos(nodo) && estaExpandido(nodo)">
+                <ng-container *ngTemplateOutlet="nodoTree; context: { $implicit: nodo.hijos }"></ng-container>
+              </ng-container>
+            </div>
+          </div>
+        </div>
+      </ng-template>
+
+      <ng-container *ngTemplateOutlet="nodoTree; context: { $implicit: arbol }"></ng-container>
+    </ng-container>
   </section>
 </section>

@@ -1,7 +1,7 @@
 import { Component, OnInit, Input, Output, EventEmitter } from '@angular/core';
-import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, of } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { UsuariosService } from '../../../services/usuarios.service';
@@ -25,15 +25,23 @@ export class CrearUsuarioComponent implements OnInit {
   grados: any[] = [];
   roles: any[] = [];
   paginas: any[] = [];
+  personalRegistros: any[] = [];
   nivelesUnidad = [
-    { value: 'ejc', label: 'EJC' },
-    { value: 'div', label: 'DIV' },
-    { value: 'br', label: 'BR' },
-    { value: 'ut', label: 'UT' }
+    { value: 'EJC', label: 'EJC' },
+    { value: 'DIV', label: 'DIV' },
+    { value: 'BR', label: 'BR' },
+    { value: 'BAT', label: 'BAT' },
+    { value: 'CIA', label: 'CIA' },
+    { value: 'OTRA', label: 'OTRA' }
   ];
 
   mostrarPermisos = false;
   catalogosError = '';
+  autofillError = '';
+  cargandoAutofill = false;
+  guardando = false;
+  guardadoError = '';
+  gruposPermisosExpandidos: Record<string, boolean> = {};
 
   preview: any = null;
   fotoSeleccionada: any = null;
@@ -48,16 +56,20 @@ export class CrearUsuarioComponent implements OnInit {
   ngOnInit() {
 
     this.form = this.fb.group({
-      nombre_completo: [''],
-      correo: [''],
-      usuario: [''],
+      cc: [''],
+      personal_cc: [''],
+      nombre_completo: ['', [Validators.required]],
+      correo: ['', [Validators.required, Validators.email]],
+      usuario: ['', [Validators.required]],
       password: [''],
-      grado_id: [''],
-      nivel_unidad: [''],
-      unidad: [''],
-      rol_id: ['']
+      grado_id: ['', [Validators.required]],
+      nivel_unidad: ['', [Validators.required]],
+      unidad: ['', [Validators.required]],
+      rol_id: ['', [Validators.required]],
+      activo: [true]
     });
 
+    this.sincronizarControlesAutofill();
     this.cargarDatos();
   }
 
@@ -71,7 +83,8 @@ export class CrearUsuarioComponent implements OnInit {
 
       grados: this.usuariosService.getGrados(),
       roles: this.usuariosService.getRoles(),
-      paginas: this.usuariosService.getPaginas()
+      paginas: this.usuariosService.getPaginas(),
+      personal: this.usuariosService.getPersonalRegistros().pipe(catchError(() => of([])))
 
     }).subscribe({
       next: (data: any) => {
@@ -79,6 +92,7 @@ export class CrearUsuarioComponent implements OnInit {
         this.catalogosError = '';
         this.grados = data.grados;
         this.roles = data.roles;
+        this.personalRegistros = Array.isArray(data.personal) ? data.personal : [];
 
         this.paginas = data.paginas.map((p: any) => {
 
@@ -97,24 +111,27 @@ export class CrearUsuarioComponent implements OnInit {
 
         });
 
+        this.inicializarGruposPermisos();
+
         if (this.usuario) {
 
           this.form.patchValue({
-
+            cc: this.usuario.cc || '',
             nombre_completo: this.usuario.nombre,
             correo: this.usuario.correo,
             usuario: this.usuario.usuario,
-
             grado_id: this.usuario.grado_id,
             nivel_unidad: this.usuario.nivel_unidad || '',
             unidad: this.usuario.unidad || this.usuario.unidad_usuario || this.usuario.batallon || this.usuario.brigada || this.usuario.division || '',
-            rol_id: this.usuario.rol_id
-
+            rol_id: this.usuario.rol_id,
+            activo: this.usuario.activo ?? true
           });
 
-          this.preview = this.obtenerFoto(this.usuario.foto);
+          this.preview = this.usuario.foto || this.usuario.foto_path || null;
 
         }
+
+        this.sincronizarControlesAutofill();
 
       },
       error: (error: HttpErrorResponse) => {
@@ -134,6 +151,7 @@ export class CrearUsuarioComponent implements OnInit {
   ===================================================== */
 
   abrirPermisos() {
+    this.inicializarGruposPermisos();
     this.mostrarPermisos = true;
   }
 
@@ -178,29 +196,104 @@ export class CrearUsuarioComponent implements OnInit {
     event.preventDefault();
   }
 
+  onPersonalSeleccionado(): void {
+    const cc = this.form.value.personal_cc;
+
+    if (!cc) {
+      this.autofillError = '';
+      this.form.patchValue({
+        cc: '',
+        nombre_completo: '',
+        correo: '',
+        grado_id: '',
+        nivel_unidad: '',
+        unidad: ''
+      });
+      if (!this.fotoSeleccionada) {
+        this.preview = null;
+      }
+      this.sincronizarControlesAutofill();
+      return;
+    }
+
+    this.cargandoAutofill = true;
+    this.autofillError = '';
+
+    this.usuariosService.getAutofillUsuario(cc).subscribe({
+      next: (data: any) => {
+        this.cargandoAutofill = false;
+        this.form.patchValue({
+          cc: String(data.cc ?? ''),
+          nombre_completo: data.nombre_completo ?? '',
+          correo: data.correo ?? '',
+          grado_id: data.grado_id ?? '',
+          nivel_unidad: data.nivel_unidad ?? '',
+          unidad: data.unidad_usuario ?? ''
+        });
+
+        if (!this.fotoSeleccionada) {
+          this.preview = data.foto || data.foto_path || null;
+        }
+
+        this.sincronizarControlesAutofill();
+      },
+      error: () => {
+        this.cargandoAutofill = false;
+        this.autofillError = 'No se pudo autollenar la información del personal seleccionado.';
+        this.sincronizarControlesAutofill();
+      }
+    });
+  }
+
   /* =====================================================
      GUARDAR USUARIO
   ===================================================== */
 
   guardar() {
+    this.guardadoError = '';
 
-    const formData = new FormData();
-
-    formData.append("nombre_completo", this.form.value.nombre_completo);
-    formData.append("correo", this.form.value.correo);
-    formData.append("usuario", this.form.value.usuario);
-
-    if (this.form.value.password) {
-      formData.append("password", this.form.value.password);
+    if (this.form.invalid || (!this.usuario && !String(this.form.get('password')?.value || '').trim())) {
+      this.form.markAllAsTouched();
+      if (!this.usuario && !String(this.form.get('password')?.value || '').trim()) {
+        this.form.get('password')?.setErrors({ required: true });
+      }
+      return;
     }
 
-    formData.append("grado_id", this.form.value.grado_id);
-    formData.append("nivel_unidad", this.form.value.nivel_unidad || '');
-    formData.append("unidad_usuario", this.form.value.unidad || '');
+    const formData = new FormData();
+    const raw = this.form.getRawValue();
 
-    formData.append("rol_id", this.form.value.rol_id);
+    const cc = String(raw.cc || '').trim();
+    const nombreCompleto = String(raw.nombre_completo || '').trim();
+    const correo = String(raw.correo || '').trim();
+    const usuario = String(raw.usuario || '').trim();
+    const password = String(raw.password || '').trim();
+    const gradoId = String(raw.grado_id || '').trim();
+    const nivelUnidad = String(raw.nivel_unidad || '').trim();
+    const unidadUsuario = String(raw.unidad || '').trim();
+    const rolId = String(raw.rol_id || '').trim();
+    const activo = !!raw.activo;
 
-    // ENVIAR TODAS LAS PAGINAS
+    if (cc) {
+      formData.append("cc", cc);
+    }
+
+    formData.append("nombre_completo", nombreCompleto);
+    formData.append("correo", correo);
+
+    formData.append("usuario", usuario);
+
+    if (password) {
+      formData.append("password", password);
+    }
+
+    formData.append("grado_id", gradoId);
+
+    formData.append("nivel_unidad", nivelUnidad);
+    formData.append("unidad_usuario", unidadUsuario);
+    formData.append("rol_id", rolId);
+    formData.append("activo", String(activo));
+
     formData.append("permisos", JSON.stringify(this.paginas));
 
     if (this.fotoSeleccionada) {
@@ -213,14 +306,19 @@ export class CrearUsuarioComponent implements OnInit {
 
     if (this.usuario) {
 
+      this.guardando = true;
       this.usuariosService
         .actualizarUsuario(this.usuario.id, formData)
-        .subscribe(() => {
-
-          alert("Usuario actualizado");
-
-          this.actualizado.emit();
-
+        .subscribe({
+          next: () => {
+            this.guardando = false;
+            alert("Usuario actualizado");
+            this.actualizado.emit();
+          },
+          error: (error: HttpErrorResponse) => {
+            this.guardando = false;
+            this.guardadoError = this.obtenerMensajeError(error, 'No se pudo actualizar el usuario.');
+          }
         });
 
     }
@@ -231,14 +329,19 @@ export class CrearUsuarioComponent implements OnInit {
 
     else {
 
+      this.guardando = true;
       this.usuariosService
         .crearUsuario(formData)
-        .subscribe(() => {
-
-          alert("Usuario creado");
-
-          this.actualizado.emit();
-
+        .subscribe({
+          next: () => {
+            this.guardando = false;
+            alert("Usuario creado");
+            this.actualizado.emit();
+          },
+          error: (error: HttpErrorResponse) => {
+            this.guardando = false;
+            this.guardadoError = this.obtenerMensajeError(error, 'No se pudo crear el usuario.');
+          }
         });
 
     }
@@ -255,10 +358,148 @@ export class CrearUsuarioComponent implements OnInit {
       return "assets/user.png";
     }
 
-    ruta = ruta.replace("uploads/", "");
+    const rutaNormalizada = String(ruta)
+      .replace(/\\/g, '/')
+      .trim();
 
-    return `${this.servidorArchivos}/${ruta}`;
+    if (
+      rutaNormalizada.startsWith('http://') ||
+      rutaNormalizada.startsWith('https://') ||
+      rutaNormalizada.startsWith('data:')
+    ) {
+      return rutaNormalizada;
+    }
 
+    if (
+      rutaNormalizada.includes('/carpeta_matriz_documentos/fotos_personal/') ||
+      rutaNormalizada.startsWith('carpeta_matriz_documentos/fotos_personal/') ||
+      rutaNormalizada.includes('/fotos_personal/') ||
+      rutaNormalizada.startsWith('fotos_personal/')
+    ) {
+      const rutaMatriz = rutaNormalizada
+        .replace(/^.*carpeta_matriz_documentos\//, '')
+        .replace(/^\/?carpeta_matriz_documentos\//, '')
+        .replace(/^\/+/, '');
+
+      return `${this.servidorArchivos.replace('/files', '/files-matriz')}/${rutaMatriz}`;
+    }
+
+    const rutaLimpia = rutaNormalizada.replace("uploads/", "");
+
+    return `${this.servidorArchivos}/${rutaLimpia}`;
+
+  }
+
+  trackById(_: number, item: { id: number }) {
+    return item.id;
+  }
+
+  get esEdicion(): boolean {
+    return !!this.usuario;
+  }
+
+  get passwordEsRequerido(): boolean {
+    return !this.esEdicion;
+  }
+
+  campoInvalido(nombre: string): boolean {
+    const control = this.form.get(nombre);
+    return !!control && control.invalid && (control.touched || control.dirty);
+  }
+
+  get paginasAgrupadas(): Array<{
+    menu: string;
+    items: Array<{
+      subgrupo: string;
+      paginas: any[];
+    }>;
+  }> {
+    const grupos = new Map<string, Map<string, any[]>>();
+
+    this.paginas.forEach((pagina) => {
+      const segmentos = String(pagina?.ruta || '')
+        .split('/')
+        .filter(Boolean);
+
+      const menu = this.formatearSegmento(segmentos[0] || 'general');
+      const subgrupo = this.formatearSegmento(segmentos[1] || 'principal');
+
+      if (!grupos.has(menu)) {
+        grupos.set(menu, new Map<string, any[]>());
+      }
+
+      const subgrupos = grupos.get(menu)!;
+      if (!subgrupos.has(subgrupo)) {
+        subgrupos.set(subgrupo, []);
+      }
+
+      subgrupos.get(subgrupo)!.push(pagina);
+    });
+
+    return Array.from(grupos.entries()).map(([menu, subgrupos]) => ({
+      menu,
+      items: Array.from(subgrupos.entries()).map(([subgrupo, paginas]) => ({
+        subgrupo,
+        paginas
+      }))
+    }));
+  }
+
+  trackByGrupo(_: number, item: { menu: string }) {
+    return item.menu;
+  }
+
+  trackBySubgrupo(_: number, item: { subgrupo: string }) {
+    return item.subgrupo;
+  }
+
+  estaGrupoExpandido(menu: string): boolean {
+    return this.gruposPermisosExpandidos[menu] ?? true;
+  }
+
+  toggleGrupoPermisos(menu: string): void {
+    const estaAbierto = this.estaGrupoExpandido(menu);
+    const siguienteEstado: Record<string, boolean> = {};
+
+    Object.keys(this.gruposPermisosExpandidos).forEach((clave) => {
+      siguienteEstado[clave] = false;
+    });
+
+    siguienteEstado[menu] = !estaAbierto;
+    this.gruposPermisosExpandidos = siguienteEstado;
+  }
+
+  private sincronizarControlesAutofill(): void {
+    const bloquear = !this.usuario && !!String(this.form?.get('cc')?.value || '').trim();
+    const controles = ['grado_id', 'nivel_unidad', 'unidad'];
+
+    controles.forEach((nombre) => {
+      const control = this.form.get(nombre);
+      if (!control) {
+        return;
+      }
+
+      if (bloquear) {
+        control.disable({ emitEvent: false });
+      } else {
+        control.enable({ emitEvent: false });
+      }
+    });
+  }
+
+  private formatearSegmento(valor: string): string {
+    return valor
+      .replace(/[-_]/g, ' ')
+      .replace(/\b\w/g, (letra) => letra.toUpperCase());
+  }
+
+  private inicializarGruposPermisos(): void {
+    const estadoActual = { ...this.gruposPermisosExpandidos };
+    this.gruposPermisosExpandidos = {};
+
+    this.paginasAgrupadas.forEach((grupo, index) => {
+      this.gruposPermisosExpandidos[grupo.menu] = estadoActual[grupo.menu] ?? index === 0;
+    });
   }
 
   /* =====================================================
@@ -297,6 +538,20 @@ export class CrearUsuarioComponent implements OnInit {
 
     }
 
+  }
+
+  private obtenerMensajeError(error: HttpErrorResponse, mensajeBase: string): string {
+    const detalle = error?.error?.detail;
+
+    if (typeof detalle === 'string' && detalle.trim()) {
+      return detalle;
+    }
+
+    if (typeof error?.error?.mensaje === 'string' && error.error.mensaje.trim()) {
+      return error.error.mensaje;
+    }
+
+    return mensajeBase;
   }
 
 }

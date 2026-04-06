@@ -6,6 +6,8 @@ export const environment = {
     personalBaseUrl: 'http://localhost:8002/api',
     areasBaseUrl: 'http://localhost:8003/api',
     configuracionBaseUrl: 'http://localhost:8003/api',
+    proyectosBaseUrl: 'http://localhost:8005/api',
+    documentosBaseUrl: 'http://localhost:8004/api',
     filesBaseUrl: 'http://localhost:9000/files'
   }
 };
