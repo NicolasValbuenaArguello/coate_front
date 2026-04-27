@@ -159,13 +159,103 @@
       </div>
 
       <div class="explorer-status">
-        <span class="toolbar-info">{{ nodoSeleccionado ? '1 elemento seleccionado' : 'Sin seleccion' }}</span>
+        <span class="toolbar-info">{{ nodoSeleccionado ? '1 elemento seleccionado' : 'Selecciona una carpeta o subcarpeta para ver los documentos que trae el backend' }}</span>
       </div>
     </div>
 
+    <div class="selection-card" *ngIf="carpetaSeleccionada as carpeta; else seleccionVacia">
+      <div class="selection-copy">
+        <span class="card-kicker">Carpeta seleccionada</span>
+        <h3>{{ formatearTextoArbol(carpeta.nombre) }}</h3>
+        <p>{{ formatearRutaArbol(carpeta.ruta || 'Sin ruta') }}</p>
+        <div class="selection-meta">
+          <span>{{ totalDocumentosCarpetaSeleccionada }} documentos</span>
+          <span>{{ totalSubcarpetasCarpetaSeleccionada }} subcarpetas</span>
+          <span>{{ etiquetaTipo(carpeta.tipo) }}</span>
+        </div>
+      </div>
+
+      <div class="selection-actions">
+        <button
+          type="button"
+          class="primary-btn"
+          (click)="descargarEstructuraZip()"
+          [disabled]="cargando || descargandoZip || !totalDocumentosCarpetaSeleccionada"
+        >
+          {{ descargandoZip ? 'Comprimiendo...' : 'Descargar carpeta ZIP' }}
+        </button>
+
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="descargarDocumentosDeCarpetaSeleccionada()"
+          [disabled]="cargando || descargandoZip || !totalDocumentosCarpetaSeleccionada"
+        >
+          Descargar documentos
+        </button>
+      </div>
+    </div>
+
+    <ng-template #seleccionVacia>
+      <div class="selection-card selection-card-empty">
+        <div class="selection-copy">
+          <span class="card-kicker">Descarga del proyecto</span>
+          <h3>Selecciona una carpeta o subcarpeta</h3>
+          <p>Al seleccionar una carpeta del arbol apareceran aqui las opciones para descargar esa estructura comprimida.</p>
+        </div>
+      </div>
+    </ng-template>
+
+    <div class="selection-documents" *ngIf="carpetaSeleccionada as carpeta">
+      <div class="section-head selection-documents-head">
+        <div>
+          <span class="card-kicker">Documentos de la seleccion</span>
+          <h3>{{ documentosCarpetaSeleccionada.length }} archivo(s) en {{ formatearTextoArbol(carpeta.nombre) }}</h3>
+        </div>
+      </div>
+
+      <div class="selection-documents-list" *ngIf="documentosCarpetaSeleccionada.length; else sinDocumentosSeleccionados">
+        <article class="selection-document-item" *ngFor="let documento of documentosCarpetaSeleccionada; trackBy: trackByNodo">
+          <div class="selection-document-copy">
+            <strong>{{ nombreDocumento(documento) }}</strong>
+            <span>{{ formatearRutaArbol(documento.ruta || 'Sin ruta') }}</span>
+          </div>
+
+          <div class="document-actions">
+            <button
+              type="button"
+              class="mini-btn"
+              (click)="verDocumento(documento, $event, true)"
+              [disabled]="!puedeVerNodo(documento)"
+            >
+              Ver
+            </button>
+            <button
+              type="button"
+              class="mini-btn secondary"
+              (click)="descargarDocumento(documento, $event, true)"
+              [disabled]="!documentoDisponible(documento)"
+            >
+              Descargar
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <ng-template #sinDocumentosSeleccionados>
+        <div class="empty-state">
+          <strong>No hay documentos dentro de esta carpeta.</strong>
+          <span>Si la carpeta tiene subcarpetas con archivos, deberian aparecer aqui cuando el arbol este sincronizado con el servidor.</span>
+        </div>
+      </ng-template>
+    </div>
+
+    <div class="mensaje error" *ngIf="errorDocumento">{{ errorDocumento }}</div>
+    <div class="mensaje error" *ngIf="errorZip">{{ errorZip }}</div>
+
     <div class="empty-state" *ngIf="!cargando && !errorCarga && !arbol.length">
       <strong>No hay estructura jerarquica disponible.</strong>
-      <span>El arbol aparecera aqui cuando existan carpetas activas y contenido asociado.</span>
+      <span>El arbol aparecera aqui cuando existan carpetas registradas y contenido asociado.</span>
     </div>
 
     <ng-container *ngIf="!cargando && arbol.length">
@@ -174,31 +264,42 @@
         <div>Tipo</div>
         <div>Ruta</div>
         <div>Estado</div>
+        <div>Acciones</div>
       </div>
 
       <ng-template #nodoTree let-nodos>
         <div class="tree-level">
           <div class="tree-node" *ngFor="let nodo of nodos; trackBy: trackByNodo">
             <div class="tree-branch" [class.open]="estaExpandido(nodo)">
-              <button
-                type="button"
+              <div
                 class="tree-card-node"
-                [class.is-document]="nodo.tipo === 'documento'"
+                [class.is-document]="esArchivoReal(nodo)"
                 [class.is-subfolder]="nodo.tipo === 'subcarpeta'"
-                [class.is-clickable]="tieneHijos(nodo)"
+                [class.is-clickable]="true"
                 [class.is-selected]="esNodoSeleccionado(nodo)"
-                (click)="toggleNodo(nodo)"
+                tabindex="0"
+                role="button"
+                (click)="seleccionarDesdeArbol(nodo)"
+                (keydown.enter)="seleccionarDesdeArbol(nodo)"
+                (keydown.space)="seleccionarDesdeArbol(nodo); $event.preventDefault()"
               >
                 <div class="tree-row">
                   <div class="tree-cell tree-cell-name" [style.paddingLeft.px]="nodo.nivel * 18">
-                    <span class="tree-toggle" [class.placeholder]="!tieneHijos(nodo)">
+                    <button
+                      type="button"
+                      class="tree-toggle tree-toggle-btn"
+                      [class.placeholder]="!tieneHijos(nodo)"
+                      [disabled]="!tieneHijos(nodo)"
+                      (click)="toggleNodo(nodo, $event)"
+                      [attr.aria-label]="estaExpandido(nodo) ? 'Contraer carpeta' : 'Expandir carpeta'"
+                    >
                       {{ tieneHijos(nodo) ? (estaExpandido(nodo) ? 'v' : '>') : '-' }}
-                    </span>
+                    </button>
 
                     <span
                       class="tree-icon"
-                      [class.folder-icon]="nodo.tipo === 'carpeta'"
-                      [class.document-icon]="nodo.tipo === 'documento'"
+                      [class.folder-icon]="nodo.tipo === 'carpeta' || esContenedorDescargable(nodo)"
+                      [class.document-icon]="esArchivoReal(nodo)"
                       [class.subfolder-icon]="nodo.tipo === 'subcarpeta'"
                     ></span>
 
@@ -211,8 +312,8 @@
                   </div>
 
                   <div class="tree-cell tree-cell-type">
-                    <span class="node-type" [class.doc-chip]="nodo.tipo === 'documento'" [class.sub-chip]="nodo.tipo === 'subcarpeta'">
-                      {{ etiquetaTipo(nodo.tipo) }}
+                    <span class="node-type" [class.doc-chip]="esArchivoReal(nodo)" [class.sub-chip]="nodo.tipo === 'subcarpeta'">
+                      {{ etiquetaTipoNodo(nodo) }}
                     </span>
                   </div>
 
@@ -226,12 +327,44 @@
                     <span class="node-state" *ngIf="nodo.tipo === 'carpeta'" [class.inactive]="!nodo.estado">
                       {{ nodo.estado ? 'Activa' : 'Inactiva' }}
                     </span>
-                    <span class="tree-badge compact" *ngIf="nodo.tipo !== 'carpeta'">
-                      {{ nodo.hijos.length ? (nodo.hijos.length + ' hijos') : 'Sin hijos' }}
+                    <span class="tree-badge compact" *ngIf="esArchivoReal(nodo)">
+                      Documento
+                    </span>
+                    <span class="tree-badge compact" *ngIf="!esArchivoReal(nodo)">
+                      {{ totalDocumentosNodo(nodo) }} documento(s)
+                    </span>
+                    <span class="tree-badge compact" *ngIf="!esArchivoReal(nodo) && totalSubcarpetasNodo(nodo) > 0">
+                      {{ totalSubcarpetasNodo(nodo) }} subcarpeta(s)
                     </span>
                   </div>
+
+                  <div class="tree-cell tree-cell-actions">
+                    <div class="document-actions" *ngIf="puedeDescargarNodo(nodo); else sinAcciones">
+                      <button
+                        type="button"
+                        class="mini-btn"
+                        *ngIf="puedeVerNodo(nodo)"
+                        (click)="verDocumento(nodo, $event)"
+                        [disabled]="!puedeVerNodo(nodo)"
+                      >
+                        Ver
+                      </button>
+                      <button
+                        type="button"
+                        class="mini-btn secondary"
+                        (click)="descargarNodo(nodo, $event)"
+                        [disabled]="!puedeDescargarNodo(nodo)"
+                      >
+                        Descargar
+                      </button>
+                    </div>
+
+                    <ng-template #sinAcciones>
+                      <span class="tree-badge compact">-</span>
+                    </ng-template>
+                  </div>
                 </div>
-              </button>
+              </div>
 
               <ng-container *ngIf="tieneHijos(nodo) && estaExpandido(nodo)">
                 <ng-container *ngTemplateOutlet="nodoTree; context: { $implicit: nodo.hijos }"></ng-container>
@@ -244,4 +377,48 @@
       <ng-container *ngTemplateOutlet="nodoTree; context: { $implicit: arbol }"></ng-container>
     </ng-container>
   </section>
+
+  <div class="modal-overlay" *ngIf="visorDocumentoAbierto" (click)="cerrarVisorDocumento()">
+    <section class="modal-documento" (click)="$event.stopPropagation()">
+      <header class="modal-documento-header">
+        <div>
+          <span class="card-kicker">Visor documental</span>
+          <h3>{{ documentoVistaPreviaNombre }}</h3>
+          <p *ngIf="documentoVistaPrevia">{{ formatearTamano(documentoVistaPrevia.tamanoBytes) }}</p>
+        </div>
+
+        <button type="button" class="modal-close" (click)="cerrarVisorDocumento()">Cerrar</button>
+      </header>
+
+      <div class="modal-documento-body">
+        <div class="tree-loading" *ngIf="cargandoDocumento">Cargando vista previa...</div>
+
+        <ng-container *ngIf="!cargandoDocumento && documentoVistaPrevia">
+          <img
+            *ngIf="documentoVistaPreviaEsImagen"
+            class="documento-preview-image"
+            [src]="documentoVistaPreviaUrl"
+            [alt]="documentoVistaPreviaNombre"
+          />
+
+          <iframe
+            *ngIf="documentoVistaPreviaEsPdf && documentoVistaPreviaSegura"
+            class="documento-preview-frame"
+            [src]="documentoVistaPreviaSegura"
+            title="Vista previa del documento"
+          ></iframe>
+
+          <div class="empty-state documento-preview-empty" *ngIf="!documentoVistaPreviaSePuedeEmbeber">
+            <strong>Este tipo de archivo no se puede previsualizar embebido.</strong>
+            <span>Puede descargarlo para abrirlo con la aplicacion correspondiente.</span>
+          </div>
+        </ng-container>
+      </div>
+
+      <footer class="modal-documento-footer">
+        <button type="button" class="secondary-btn" (click)="cerrarVisorDocumento()">Cerrar</button>
+        <button type="button" class="primary-btn" (click)="descargarDocumentoVistaPrevia()">Descargar</button>
+      </footer>
+    </section>
+  </div>
 </section>

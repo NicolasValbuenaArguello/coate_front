@@ -1,0 +1,235 @@
+<section class="proyectos-dashboard" #dashboardProyectosExportArea>
+  <header class="dashboard-hero">
+    <div>
+      <span class="eyebrow">Dashboard de proyectos</span>
+      <h1>Avance integral de proyectos</h1>
+      <p>Consulta el estado documental, Gantt y TRL con filtros dinamicos y descarga del informe de avance.</p>
+    </div>
+
+    <div class="hero-actions">
+      <button type="button" class="btn-secundario" (click)="cargarDashboard()" [disabled]="cargando">
+        {{ cargando ? 'Actualizando...' : 'Actualizar' }}
+      </button>
+      <button type="button" class="btn-secundario" (click)="irAListado()">Ver listado</button>
+      <button type="button" class="btn-principal" (click)="descargarInforme()" [disabled]="exportandoPdf || cargando || !proyectosFiltrados.length">
+        {{ exportandoPdf ? 'Generando PDF...' : 'Descargar PDF' }}
+      </button>
+    </div>
+  </header>
+
+  <section class="filtros-panel">
+    <label>
+      <span>Buscar</span>
+      <input type="search" [(ngModel)]="filtros.busqueda" placeholder="Titulo, matricula o unidad" />
+    </label>
+
+    <label>
+      <span>Unidad</span>
+      <select [(ngModel)]="filtros.unidad">
+        <option value="">Todas</option>
+        <option *ngFor="let unidad of unidadesDisponibles" [value]="unidad">{{ unidad }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Tipo</span>
+      <select [(ngModel)]="filtros.tipoProyecto">
+        <option value="">Todos</option>
+        <option *ngFor="let tipo of tiposDisponibles" [value]="tipo">{{ tipo }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Estado</span>
+      <select [(ngModel)]="filtros.estado">
+        <option value="">Todos</option>
+        <option value="Critico">Critico</option>
+        <option value="En progreso">En progreso</option>
+        <option value="Avanzado">Avanzado</option>
+      </select>
+    </label>
+
+    <button type="button" class="btn-limpiar" (click)="limpiarFiltros()">Limpiar filtros</button>
+  </section>
+
+  <section class="selector-panel" *ngIf="!cargando && !error && proyectosFiltrados.length">
+    <label>
+      <span>Grafico</span>
+      <select [(ngModel)]="graficaSeleccionada">
+        <option value="modulo">Avance por modulo</option>
+        <option value="estado">Distribucion por estado</option>
+        <option value="top">Top proyectos por avance</option>
+        <option value="unidad">Avance promedio por unidad</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Tabla pivote</span>
+      <select [(ngModel)]="tablaPivoteSeleccionada">
+        <option value="unidad">Por unidad</option>
+        <option value="tipoProyecto">Por tipo de proyecto</option>
+        <option value="estado">Por estado</option>
+      </select>
+    </label>
+
+  </section>
+
+  <p class="estado" *ngIf="cargando">Cargando informacion de proyectos...</p>
+  <p class="estado error" *ngIf="error">{{ error }}</p>
+  <p class="estado" *ngIf="mensajeExportacion && !error">{{ mensajeExportacion }}</p>
+
+  <section class="metricas-grid" *ngIf="!cargando && !error">
+    <article class="metrica-card">
+      <span>Proyectos filtrados</span>
+      <strong>{{ totalProyectos }}</strong>
+      <small>{{ proyectos.length }} proyecto(s) en total</small>
+    </article>
+    <article class="metrica-card">
+      <span>Avance general</span>
+      <strong>{{ promedioGeneral }}%</strong>
+      <small>Promedio del conjunto visible</small>
+    </article>
+    <article class="metrica-card">
+      <span>Documentos</span>
+      <strong>{{ totalDocumentosCargados }}/{{ totalDocumentos }}</strong>
+      <small>{{ promedioDocumental }}% de avance documental</small>
+    </article>
+    <article class="metrica-card">
+      <span>TRL</span>
+      <strong>{{ totalTrlCumplidos }}/{{ totalTrl }}</strong>
+      <small>{{ promedioTrl }}% de cumplimiento</small>
+    </article>
+  </section>
+
+  <section class="graficas-grid" *ngIf="!cargando && !error && proyectosFiltrados.length">
+    <article class="grafica-panel">
+      <h2>{{ graficaActualTitulo }}</h2>
+      <div class="barras-lista">
+        <div class="barra-row" *ngFor="let barra of barrasGraficaSeleccionada; trackBy: trackByBarra">
+          <div class="barra-copy">
+            <strong>{{ barra.label }}</strong>
+            <span>{{ barra.helper }}</span>
+          </div>
+          <div class="barra-metro">
+            <small>{{ barra.value }}%</small>
+            <div class="barra-track">
+              <div class="barra-fill" [class]="barra.clase" [style.width.%]="barra.value"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="grafica-panel">
+      <h2>{{ tituloTablaPivote }}</h2>
+      <div class="pivote-wrapper">
+        <table class="pivote-table">
+          <thead>
+            <tr>
+              <th>Grupo</th>
+              <th>Proyectos</th>
+              <th>General</th>
+              <th>Doc</th>
+              <th>Gantt</th>
+              <th>TRL</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let fila of tablaPivote">
+              <td>{{ fila.grupo }}</td>
+              <td>{{ fila.proyectos }}</td>
+              <td>{{ fila.avanceGeneral }}%</td>
+              <td>{{ fila.avanceDocumental }}%</td>
+              <td>{{ fila.avanceGantt }}%</td>
+              <td>{{ fila.avanceTrl }}%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
+  </section>
+
+  <section class="top-panel" *ngIf="!cargando && !error && proyectosFiltrados.length">
+    <div class="panel-head">
+      <h2>Proyectos destacados</h2>
+      <span>{{ proyectosTop.length }} de {{ proyectosFiltrados.length }}</span>
+    </div>
+
+    <div class="ranking-lista">
+      <article class="ranking-card" *ngFor="let proyecto of proyectosTop; trackBy: trackByProyecto" (click)="irAProyecto(proyecto.id)">
+        <div class="ranking-head">
+          <div>
+            <small>{{ proyecto.matricula }} · {{ proyecto.unidad }}</small>
+            <h3>{{ proyecto.titulo }}</h3>
+            <p>{{ proyecto.tipoProyecto }}</p>
+          </div>
+          <strong>{{ proyecto.avanceGeneral }}%</strong>
+        </div>
+
+        <div class="mini-barras">
+          <div>
+            <span>Doc</span>
+            <div class="barra-track"><div class="barra-fill docs" [style.width.%]="proyecto.avanceDocumental"></div></div>
+          </div>
+          <div>
+            <span>Gantt</span>
+            <div class="barra-track"><div class="barra-fill gantt" [style.width.%]="proyecto.avanceGantt"></div></div>
+          </div>
+          <div>
+            <span>TRL</span>
+            <div class="barra-track"><div class="barra-fill trl" [style.width.%]="proyecto.avanceTrl"></div></div>
+          </div>
+        </div>
+
+        <footer>
+          <button type="button" (click)="irAProyecto(proyecto.id)">Documentacion</button>
+          <button type="button" (click)="irAGantt(proyecto.id, $event)">Gantt</button>
+          <button type="button" (click)="irATrl(proyecto.id, $event)">TRL</button>
+        </footer>
+      </article>
+    </div>
+  </section>
+
+  <section class="tabla-panel" *ngIf="!cargando && !error && proyectosFiltrados.length">
+    <div class="panel-head">
+      <h2>Informe de avance</h2>
+      <span>{{ proyectosFiltrados.length }} proyecto(s)</span>
+    </div>
+
+    <div class="tabla-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Proyecto</th>
+            <th>Unidad</th>
+            <th>Estado</th>
+            <th>General</th>
+            <th>Doc</th>
+            <th>Gantt</th>
+            <th>TRL</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let proyecto of proyectosFiltrados; trackBy: trackByProyecto">
+            <td>
+              <strong>{{ proyecto.titulo }}</strong>
+              <small>{{ proyecto.matricula }}</small>
+            </td>
+            <td>{{ proyecto.unidad }}</td>
+            <td><span class="estado-chip">{{ proyecto.estado }}</span></td>
+            <td>{{ proyecto.avanceGeneral }}%</td>
+            <td>{{ proyecto.avanceDocumental }}%</td>
+            <td>{{ proyecto.avanceGantt }}%</td>
+            <td>{{ proyecto.avanceTrl }}%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="vacio-panel" *ngIf="!cargando && !error && !proyectosFiltrados.length">
+    <h2>No hay proyectos para los filtros actuales</h2>
+    <p>Ajusta los filtros o consulta el listado general de proyectos.</p>
+    <button type="button" class="btn-principal" (click)="limpiarFiltros()">Limpiar filtros</button>
+  </section>
+</section>

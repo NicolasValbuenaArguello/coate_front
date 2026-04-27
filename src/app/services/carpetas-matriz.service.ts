@@ -20,6 +20,8 @@ export interface ExploradorNodo {
   tipo: 'carpeta' | 'documento' | 'subcarpeta';
   descripcion?: string;
   estado?: boolean;
+  url?: string | null;
+  tamanoBytes?: number | null;
   nivel: number;
   hijos: ExploradorNodo[];
 }
@@ -69,11 +71,26 @@ interface CrearCarpetaResponseApi {
   ruta_fisica?: string;
 }
 
+interface DirectorioMatrizApi {
+  nombre?: string;
+  ruta_relativa?: string;
+  carpetas?: DirectorioMatrizApi[] | null;
+  archivos?: ArchivoMatrizApi[] | null;
+}
+
+interface ArchivoMatrizApi {
+  nombre?: string;
+  ruta_relativa?: string;
+  url?: string;
+  tamano_bytes?: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class CarpetasMatrizService {
   private readonly api = environment.api.documentosBaseUrl;
+  private readonly archivosApi = environment.api.filesBaseUrl.replace(/\/files\/?$/, '');
 
   constructor(private http: HttpClient) {}
 
@@ -86,6 +103,12 @@ export class CarpetasMatrizService {
   getArbolCarpetas(): Observable<ExploradorNodo[]> {
     return this.http.get<CarpetaArbolApi[]>(`${this.api}/carpetas/arbol`).pipe(
       map((response) => (Array.isArray(response) ? response : []).map((item, index) => this.normalizarCarpetaNodo(item, 0, index)))
+    );
+  }
+
+  getArbolFisicoMatriz(): Observable<ExploradorNodo[]> {
+    return this.http.get<DirectorioMatrizApi>(`${this.archivosApi}/api/matriz/contenido`).pipe(
+      map((response) => this.normalizarDirectorioRaiz(response))
     );
   }
 
@@ -143,6 +166,51 @@ export class CarpetasMatrizService {
       nombre: String(item?.nombre ?? 'Subcarpeta sin nombre'),
       ruta: String(item?.ruta ?? ''),
       tipo: 'subcarpeta',
+      nivel,
+      hijos: []
+    };
+  }
+
+  private normalizarDirectorioRaiz(item: DirectorioMatrizApi | null | undefined): ExploradorNodo[] {
+    const carpetas = Array.isArray(item?.carpetas) ? item?.carpetas : [];
+    const archivos = Array.isArray(item?.archivos) ? item?.archivos : [];
+
+    return [
+      ...carpetas.map((carpeta, index) => this.normalizarDirectorioNodo(carpeta, 0, index, 'carpeta')),
+      ...archivos.map((archivo, index) => this.normalizarArchivoNodo(archivo, 0, index))
+    ];
+  }
+
+  private normalizarDirectorioNodo(
+    item: DirectorioMatrizApi | null | undefined,
+    nivel: number,
+    fallbackId: number,
+    tipo: 'carpeta' | 'subcarpeta'
+  ): ExploradorNodo {
+    const carpetas = Array.isArray(item?.carpetas) ? item?.carpetas : [];
+    const archivos = Array.isArray(item?.archivos) ? item?.archivos : [];
+
+    return {
+      id: item?.ruta_relativa ?? `${tipo}-${nivel}-${fallbackId}`,
+      nombre: String(item?.nombre ?? (tipo === 'carpeta' ? 'Carpeta sin nombre' : 'Subcarpeta sin nombre')),
+      ruta: String(item?.ruta_relativa ?? ''),
+      tipo,
+      nivel,
+      hijos: [
+        ...carpetas.map((carpeta, index) => this.normalizarDirectorioNodo(carpeta, nivel + 1, index, 'subcarpeta')),
+        ...archivos.map((archivo, index) => this.normalizarArchivoNodo(archivo, nivel + 1, index))
+      ]
+    };
+  }
+
+  private normalizarArchivoNodo(item: ArchivoMatrizApi | null | undefined, nivel: number, fallbackId: number): ExploradorNodo {
+    return {
+      id: item?.ruta_relativa ?? `documento-fisico-${nivel}-${fallbackId}`,
+      nombre: String(item?.nombre ?? 'Documento sin nombre'),
+      ruta: String(item?.ruta_relativa ?? ''),
+      tipo: 'documento',
+      url: item?.url ?? null,
+      tamanoBytes: item?.tamano_bytes ?? null,
       nivel,
       hijos: []
     };

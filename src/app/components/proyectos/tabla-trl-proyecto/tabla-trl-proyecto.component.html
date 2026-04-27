@@ -5,7 +5,10 @@
       <p *ngIf="tituloProyecto">{{ tituloProyecto }}</p>
       <small *ngIf="proyectoId">Proyecto #{{ proyectoId }}</small>
     </div>
-    <button type="button" class="btn-secundario" (click)="volverAlListado()">Volver al listado</button>
+    <div class="acciones-encabezado">
+      <button type="button" class="btn-secundario" (click)="irAHome()">Ir a home</button>
+      <button type="button" class="btn-secundario" (click)="volverAlListado()">Volver al listado</button>
+    </div>
   </header>
 
   <p class="estado" *ngIf="cargando">Cargando registros TRL...</p>
@@ -73,21 +76,37 @@
                   <input
                     class="input-archivo-oculto"
                     type="file"
+                    multiple
                     [id]="'archivo_' + fila.trl + '_' + fila.numero_orden"
                     (change)="seleccionarEvidencia($event, fila)"
                   />
                   <label class="selector-archivo" [for]="'archivo_' + fila.trl + '_' + fila.numero_orden">
-                    <span class="selector-archivo-titulo">Seleccionar documento</span>
+                    <span class="selector-archivo-titulo">Seleccionar documentos</span>
                     <small class="selector-archivo-sub">
-                      {{ fila.archivoLocal?.name || (fila.documento_evidencia ? 'Documento cargado en sistema' : 'Sin archivo seleccionado') }}
+                      {{ documentosFila(fila).length ? documentosFila(fila).length + ' documento(s) asociados' : 'Sin archivos seleccionados' }}
                     </small>
                   </label>
+                  <div class="documentos-lista" *ngIf="documentosFila(fila).length">
+                    <div class="documento-item" *ngFor="let documento of documentosFila(fila); let docIndex = index">
+                      <span>{{ documento.nombre }}</span>
+                      <div class="documento-item-acciones">
+                        <button type="button" class="link-accion" (click)="abrirPreviewDocumento(fila, documento)">
+                          Ver
+                        </button>
+                        <button
+                          type="button"
+                          class="link-accion peligro"
+                          *ngIf="documento.archivoLocal"
+                          (click)="quitarEvidenciaLocal(fila, docIndex - fila.documentosRemotos.length)"
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                   <div class="documento-acciones">
                     <button type="button" class="link-accion" *ngIf="tieneDocumento(fila)" (click)="abrirPreviewDocumento(fila)">
-                      Visualizar
-                    </button>
-                    <button type="button" class="link-accion peligro" *ngIf="fila.archivoLocal" (click)="quitarEvidencia(fila)">
-                      Quitar
+                      Visualizar primero
                     </button>
                   </div>
                 </div>

@@ -6,6 +6,7 @@
       <small *ngIf="proyectoId">Proyecto #{{ proyectoId }}</small>
     </div>
     <div class="acciones-top">
+      <button type="button" class="btn-secundario" (click)="irAHome()">Ir al home</button>
       <button type="button" class="btn-secundario" (click)="volverAlListado()">Volver al listado</button>
       <button type="button" class="btn-secundario" (click)="abrirNuevaActividad()">Nueva actividad</button>
       <select [(ngModel)]="escalaSeleccionada" name="escalaGantt" class="selector-escala">
@@ -91,7 +92,27 @@
                 {{ item.isDirty ? 'Pendiente' : 'Guardado' }}
               </span>
             </td>
-            <td><button type="button" class="btn-secundario" (click)="abrirEditarActividad(i)">Editar</button></td>
+            <td>
+              <div class="acciones-fila">
+                <button type="button" class="btn-secundario" (click)="abrirEditarActividad(i)">Editar</button>
+                <button
+                  *ngIf="actividadTieneDocumentoDisponible(item)"
+                  type="button"
+                  class="btn-secundario"
+                  (click)="verDocumentoActividad(item)"
+                >
+                  Ver documento
+                </button>
+                <button
+                  *ngIf="actividadTieneDocumentoDisponible(item)"
+                  type="button"
+                  class="btn-secundario"
+                  (click)="descargarDocumentoActividad(item)"
+                >
+                  Descargar
+                </button>
+              </div>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -156,6 +177,57 @@
       <div class="modal-acciones">
         <button type="button" class="btn-secundario" (click)="cerrarModalActividad()">Cancelar</button>
         <button type="button" class="btn-principal" (click)="guardarActividadEnBorrador()">Agregar al borrador</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-overlay modal-overlay-documento" *ngIf="visorDocumentoAbierto" (click)="cerrarVisorDocumento()">
+    <section class="modal modal-documento" #visorDocumentoModal [ngStyle]="estiloVisorDocumento" (click)="$event.stopPropagation()">
+      <div class="modal-header" (mousedown)="iniciarArrastreVisorDocumento($event)">
+        <div>
+          <h3>Vista de documento</h3>
+          <small class="modal-documento-nombre">{{ documentoVistaPrevia?.nombre }}</small>
+        </div>
+        <button type="button" class="btn-cerrar-modal" (click)="cerrarVisorDocumento()">Cerrar</button>
+      </div>
+
+      <div class="visor-documento" *ngIf="documentoVistaPrevia; else sinVistaPrevia">
+        <img
+          *ngIf="documentoVistaPreviaEsImagen"
+          class="visor-documento-imagen"
+          [src]="documentoVistaPrevia.url"
+          [alt]="documentoVistaPrevia.nombre || 'Documento'"
+        />
+
+        <iframe
+          *ngIf="documentoVistaPreviaEsPdf && documentoVistaPreviaSegura"
+          class="visor-documento-iframe"
+          [src]="documentoVistaPreviaSegura"
+          title="Vista previa del documento"
+        ></iframe>
+
+        <div class="visor-documento-placeholder" *ngIf="!documentoVistaPreviaEsImagen && !documentoVistaPreviaEsPdf">
+          <strong>Este archivo no se puede previsualizar embebido.</strong>
+          <p>Usa la opcion de descarga para abrirlo con la aplicacion correspondiente.</p>
+        </div>
+      </div>
+
+      <ng-template #sinVistaPrevia>
+        <div class="visor-documento-placeholder">
+          <strong>No se pudo preparar la vista previa.</strong>
+        </div>
+      </ng-template>
+
+      <div class="modal-acciones">
+        <button type="button" class="btn-secundario" (click)="cerrarVisorDocumento()">Cerrar</button>
+        <button
+          *ngIf="documentoVistaPrevia"
+          type="button"
+          class="btn-principal"
+          (click)="descargarDocumentoVistaPrevia()"
+        >
+          Descargar
+        </button>
       </div>
     </section>
   </div>

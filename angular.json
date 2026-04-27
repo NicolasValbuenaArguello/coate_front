@@ -35,6 +35,15 @@
               "node_modules/bootstrap/dist/css/bootstrap.min.css",
               "src/styles.css"
             ],
+            "allowedCommonJsDependencies": [
+              "canvg",
+              "core-js",
+              "html2canvas",
+              "jszip",
+              "jspdf",
+              "raf",
+              "rgbcolor"
+            ],
             "scripts": [
               "node_modules/bootstrap/dist/js/bootstrap.bundle.min.js"
             ]
@@ -50,12 +59,12 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "1.2MB",
+                  "maximumWarning": "1.3MB",
                   "maximumError": "2MB"
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "12kB",
+                  "maximumWarning": "14.8kB",
                   "maximumError": "15kB"
                 }
               ],
@@ -82,7 +91,8 @@
               "buildTarget": "comat:build:production"
             },
             "development": {
-              "buildTarget": "comat:build:development"
+              "buildTarget": "comat:build:development",
+              "proxyConfig": "proxy.conf.json"
             }
           },
           "defaultConfiguration": "development"

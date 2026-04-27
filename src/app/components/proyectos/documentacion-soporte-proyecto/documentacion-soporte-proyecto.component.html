@@ -8,6 +8,7 @@
 
     <div class="encabezado-acciones">
       <span class="badge-progreso">{{ progresoDocumentacion }}% completado</span>
+      <button type="button" class="btn-volver" (click)="irAHome()">Ir al home</button>
       <button type="button" class="btn-volver" (click)="volverAlListado()">Volver al listado</button>
     </div>
   </header>
@@ -63,9 +64,9 @@
             <small>{{ modulo.tabla }}</small>
           </div>
           <div class="estado-info">
-            <span class="tipo-icono" [class.activo]="modulo.archivoLocal || modulo.archivoRemoto">{{ siglaModulo(modulo) }}</span>
-            <span class="estado-chip" [class.completo]="modulo.archivoLocal || modulo.archivoRemoto">
-              {{ modulo.archivoLocal || modulo.archivoRemoto ? 'Con documento' : 'Pendiente' }}
+            <span class="tipo-icono" [class.activo]="totalDocumentosModulo(modulo) > 0">{{ siglaModulo(modulo) }}</span>
+            <span class="estado-chip" [class.completo]="totalDocumentosModulo(modulo) > 0">
+              {{ totalDocumentosModulo(modulo) > 0 ? (totalDocumentosModulo(modulo) + ' documento(s)') : 'Pendiente' }}
             </span>
           </div>
         </button>
@@ -114,15 +115,44 @@
           hidden
         />
         <button type="button" class="btn-secundario" (click)="fileInput.click()">Seleccionar archivo</button>
-        <small>Se permiten todos los formatos de archivo.</small>
+        <small>Se permiten todos los formatos de archivo. Si ya existe un documento, el nuevo archivo lo reemplazara al guardar.</small>
       </div>
 
-      <div class="archivo" *ngIf="modulo.archivoLocal || modulo.archivoRemoto">
-        <p *ngIf="modulo.archivoLocal">Archivo local: {{ modulo.archivoLocal.name }}</p>
-        <p *ngIf="!modulo.archivoLocal && modulo.archivoRemoto">Archivo guardado: {{ modulo.archivoRemoto }}</p>
-        <div class="acciones-archivo">
-          <button type="button" class="btn-secundario" (click)="previsualizarArchivo(modulo)">Visualizar</button>
-          <button type="button" class="btn-secundario" *ngIf="modulo.archivoLocal" (click)="quitarArchivoLocal(modulo)">Quitar</button>
+      <div class="archivo" *ngIf="totalDocumentosModulo(modulo) > 0">
+        <div class="archivo-head">
+          <p>Documentos del modulo</p>
+          <small>{{ totalDocumentosModulo(modulo) }} archivo(s)</small>
+        </div>
+
+        <div class="lista-archivos">
+          <button
+            type="button"
+            class="item-archivo"
+            *ngFor="let documento of documentosModulo(modulo); trackBy: trackByDocumento"
+            [class.activo]="modulo.documentoActivoId === documento.id"
+            (click)="seleccionarDocumento(modulo, documento.id)"
+          >
+            <div class="archivo-meta">
+              <strong>{{ documento.nombre }}</strong>
+              <small>{{ documento.archivoLocal ? 'Pendiente por guardar' : 'Guardado en servidor' }}</small>
+            </div>
+
+            <div class="archivo-etiquetas">
+              <span class="tipo-icono activo">{{ siglaDocumento(documento) }}</span>
+            </div>
+          </button>
+        </div>
+
+        <div class="acciones-archivo" *ngIf="documentoSeleccionadoActual as documentoActual">
+          <button type="button" class="btn-secundario" (click)="previsualizarDocumento(documentoActual)">Visualizar</button>
+          <button
+            type="button"
+            class="btn-secundario"
+            *ngIf="documentoActual.archivoLocal"
+            (click)="quitarArchivoLocal(modulo, documentoActual.id)"
+          >
+            Quitar
+          </button>
         </div>
       </div>
 
@@ -145,7 +175,7 @@
           <span class="tipo-icono activo grande">{{ siglaDocumentoSeleccionado }}</span>
           <strong>{{ nombreDocumentoSeleccionado }}</strong>
         </div>
-        <small>Estado: {{ modulo.estado }} | Tipo: {{ tipoDocumentoSeleccionado }} (.{{ extensionDocumentoSeleccionado }})</small>
+        <small>Estado: {{ documentoSeleccionadoActual?.estado || modulo.estado }} | Tipo: {{ tipoDocumentoSeleccionado }} (.{{ extensionDocumentoSeleccionado }}) | Total: {{ totalDocumentosSeleccionados }}</small>
       </div>
 
       <div class="preview-area" *ngIf="urlDocumentoSeleccionado; else sinDocumento">
@@ -167,8 +197,8 @@
       <button
         type="button"
         class="btn-secundario"
-        *ngIf="moduloSeleccionado"
-        (click)="previsualizarArchivo(moduloSeleccionado)"
+        *ngIf="documentoSeleccionadoActual as documentoActual"
+        (click)="previsualizarDocumento(documentoActual)"
       >
         {{ sePuedePrevisualizarEmbebido ? 'Abrir en ventana' : 'Abrir / Descargar documento' }}
       </button>

@@ -48,6 +48,10 @@ export class ListadoProyectosComponent implements OnInit {
     this.cargarProyectos();
   }
 
+  irAHome(): void {
+    this.router.navigate(['/home']);
+  }
+
   cargarCatalogos(): void {
     this.areasSubareasService.getAreas().subscribe({
       next: (areas) => {

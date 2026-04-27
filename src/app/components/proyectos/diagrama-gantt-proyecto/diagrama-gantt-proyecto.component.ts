@@ -1,10 +1,12 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { forkJoin, Observable, of } from 'rxjs';
 
+import { environment } from '../../../../environments/environment';
 import {
   ActividadProyectoItem,
   CrearActividadProyectoPayload,
@@ -45,9 +47,10 @@ type EscalaGantt = 'semana' | 'mes' | 'bimestre' | 'trimestre' | 'semestre';
   templateUrl: './diagrama-gantt-proyecto.component.html',
   styleUrls: ['./diagrama-gantt-proyecto.component.css']
 })
-export class DiagramaGanttProyectoComponent implements OnInit {
+export class DiagramaGanttProyectoComponent implements OnInit, OnDestroy {
   @ViewChild('ganttExportArea') ganttExportArea?: ElementRef<HTMLElement>;
   @ViewChild('actividadModal') actividadModal?: ElementRef<HTMLElement>;
+  @ViewChild('visorDocumentoModal') visorDocumentoModal?: ElementRef<HTMLElement>;
 
   proyectoId: number | null = null;
   tituloProyecto = '';
@@ -57,10 +60,23 @@ export class DiagramaGanttProyectoComponent implements OnInit {
   error = '';
   exito = '';
   modalAbierto = false;
+  visorDocumentoAbierto = false;
   editandoIndice: number | null = null;
   arrastrandoModal = false;
+  arrastrandoVisorDocumento = false;
   modalPosicion: { x: number; y: number } | null = null;
   private modalOffset = { x: 0, y: 0 };
+  visorDocumentoPosicion: { x: number; y: number } | null = null;
+  private visorDocumentoOffset = { x: 0, y: 0 };
+  private visorDocumentoUrlTemporal: string | null = null;
+  private actividadVistaPrevia: ActividadLocal | null = null;
+  documentoVistaPreviaSegura: SafeResourceUrl | null = null;
+
+  documentoVistaPrevia: {
+    nombre: string;
+    url: string;
+    extension: string;
+  } | null = null;
 
   actividades: ActividadLocal[] = [];
 
@@ -90,6 +106,7 @@ export class DiagramaGanttProyectoComponent implements OnInit {
   constructor(
     private route: ActivatedRoute,
     private router: Router,
+    private sanitizer: DomSanitizer,
     private proyectosService: ProyectosService
   ) {}
 
@@ -105,8 +122,109 @@ export class DiagramaGanttProyectoComponent implements OnInit {
     this.cargarActividades();
   }
 
+  ngOnDestroy(): void {
+    this.liberarVisorDocumento();
+  }
+
+  irAHome(): void {
+    this.router.navigate(['/home']);
+  }
+
   volverAlListado(): void {
     this.router.navigate(['/proyectos/listado']);
+  }
+
+  tieneCambiosPendientesSinGuardar(): boolean {
+    return this.actividades.some((actividad) => actividad.isDirty || !!actividad.archivoEntregaLocal);
+  }
+
+  confirmarSalidaConCambiosPendientes(): boolean {
+    if (!this.tieneCambiosPendientesSinGuardar()) {
+      return true;
+    }
+
+    return window.confirm(
+      'Tienes cambios pendientes por guardar. Si sales del modulo, perderas los archivos o cambios no guardados. ¿Deseas salir?'
+    );
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): string | void {
+    if (!this.tieneCambiosPendientesSinGuardar()) {
+      return;
+    }
+
+    event.preventDefault();
+    event.returnValue = '';
+    return '';
+  }
+
+  actividadTieneDocumentoDisponible(actividad: ActividadLocal): boolean {
+    return !!actividad.archivoEntregaLocal || !!String(actividad.documento_entrega || '').trim();
+  }
+
+  verDocumentoActividad(actividad: ActividadLocal): void {
+    const url = this.obtenerUrlDocumentoActividad(actividad);
+    if (!url) {
+      return;
+    }
+
+    this.liberarVisorDocumento();
+    this.documentoVistaPrevia = {
+      nombre: this.obtenerNombreDocumentoActividad(actividad),
+      url,
+      extension: this.obtenerExtensionDocumentoActividad(actividad)
+    };
+    this.documentoVistaPreviaSegura = this.sanitizer.bypassSecurityTrustResourceUrl(url);
+    this.actividadVistaPrevia = actividad;
+    this.visorDocumentoPosicion = null;
+    this.arrastrandoVisorDocumento = false;
+    this.visorDocumentoAbierto = true;
+    setTimeout(() => this.centrarVisorDocumento(), 0);
+
+    if (actividad.archivoEntregaLocal && url.startsWith('blob:')) {
+      this.visorDocumentoUrlTemporal = url;
+    }
+  }
+
+  descargarDocumentoActividad(actividad: ActividadLocal): void {
+    const url = this.obtenerUrlDocumentoActividad(actividad);
+    if (!url) {
+      return;
+    }
+
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = this.obtenerNombreDocumentoActividad(actividad);
+    enlace.target = '_blank';
+    enlace.rel = 'noopener';
+    enlace.click();
+
+    this.liberarUrlTemporalActividad(actividad, url);
+  }
+
+  cerrarVisorDocumento(): void {
+    this.visorDocumentoAbierto = false;
+    this.arrastrandoVisorDocumento = false;
+    this.visorDocumentoPosicion = null;
+    this.liberarVisorDocumento();
+  }
+
+  descargarDocumentoVistaPrevia(): void {
+    if (!this.actividadVistaPrevia) {
+      return;
+    }
+
+    this.descargarDocumentoActividad(this.actividadVistaPrevia);
+  }
+
+  get documentoVistaPreviaEsImagen(): boolean {
+    const extension = this.documentoVistaPrevia?.extension || '';
+    return ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'].includes(extension);
+  }
+
+  get documentoVistaPreviaEsPdf(): boolean {
+    return (this.documentoVistaPrevia?.extension || '') === 'pdf';
   }
 
   abrirNuevaActividad(): void {
@@ -174,21 +292,45 @@ export class DiagramaGanttProyectoComponent implements OnInit {
     event.preventDefault();
   }
 
-  @HostListener('document:mousemove', ['$event'])
-  moverModal(event: MouseEvent): void {
-    if (!this.arrastrandoModal) {
+  iniciarArrastreVisorDocumento(event: MouseEvent): void {
+    if (!this.visorDocumentoAbierto || !this.visorDocumentoModal?.nativeElement) {
       return;
     }
 
-    this.modalPosicion = {
-      x: Math.max(8, event.clientX - this.modalOffset.x),
-      y: Math.max(8, event.clientY - this.modalOffset.y)
+    const rect = this.visorDocumentoModal.nativeElement.getBoundingClientRect();
+    if (!this.visorDocumentoPosicion) {
+      this.visorDocumentoPosicion = { x: rect.left, y: rect.top };
+    }
+
+    this.arrastrandoVisorDocumento = true;
+    this.visorDocumentoOffset = {
+      x: event.clientX - (this.visorDocumentoPosicion?.x ?? rect.left),
+      y: event.clientY - (this.visorDocumentoPosicion?.y ?? rect.top)
     };
+    event.preventDefault();
+  }
+
+  @HostListener('document:mousemove', ['$event'])
+  moverModal(event: MouseEvent): void {
+    if (this.arrastrandoModal) {
+      this.modalPosicion = {
+        x: Math.max(8, event.clientX - this.modalOffset.x),
+        y: Math.max(8, event.clientY - this.modalOffset.y)
+      };
+    }
+
+    if (this.arrastrandoVisorDocumento) {
+      this.visorDocumentoPosicion = {
+        x: Math.max(8, event.clientX - this.visorDocumentoOffset.x),
+        y: Math.max(8, event.clientY - this.visorDocumentoOffset.y)
+      };
+    }
   }
 
   @HostListener('document:mouseup')
   detenerArrastreModal(): void {
     this.arrastrandoModal = false;
+    this.arrastrandoVisorDocumento = false;
   }
 
   get estiloModal(): Record<string, string> {
@@ -204,6 +346,19 @@ export class DiagramaGanttProyectoComponent implements OnInit {
     };
   }
 
+  get estiloVisorDocumento(): Record<string, string> {
+    if (!this.visorDocumentoPosicion) {
+      return {};
+    }
+
+    return {
+      position: 'fixed',
+      left: `${this.visorDocumentoPosicion.x}px`,
+      top: `${this.visorDocumentoPosicion.y}px`,
+      margin: '0'
+    };
+  }
+
   private centrarModal(): void {
     const modalEl = this.actividadModal?.nativeElement;
     if (!modalEl) {
@@ -214,6 +369,18 @@ export class DiagramaGanttProyectoComponent implements OnInit {
     const x = Math.max(8, (window.innerWidth - rect.width) / 2);
     const y = Math.max(8, (window.innerHeight - rect.height) / 2);
     this.modalPosicion = { x, y };
+  }
+
+  private centrarVisorDocumento(): void {
+    const modalEl = this.visorDocumentoModal?.nativeElement;
+    if (!modalEl) {
+      return;
+    }
+
+    const rect = modalEl.getBoundingClientRect();
+    const x = Math.max(8, (window.innerWidth - rect.width) / 2);
+    const y = Math.max(8, (window.innerHeight - rect.height) / 2);
+    this.visorDocumentoPosicion = { x, y };
   }
 
   seleccionarArchivo(event: Event): void {
@@ -685,5 +852,111 @@ export class DiagramaGanttProyectoComponent implements OnInit {
     }
 
     return mensajeBase;
+  }
+
+  private obtenerUrlDocumentoActividad(actividad: ActividadLocal): string | null {
+    if (actividad.archivoEntregaLocal) {
+      return URL.createObjectURL(actividad.archivoEntregaLocal);
+    }
+
+    const ruta = String(actividad.url_documento_entrega || actividad.documento_entrega || '').trim();
+    if (!ruta) {
+      return null;
+    }
+
+    return this.construirUrlArchivo(ruta);
+  }
+
+  private obtenerNombreDocumentoActividad(actividad: ActividadLocal): string {
+    if (actividad.archivoEntregaLocal?.name) {
+      return actividad.archivoEntregaLocal.name;
+    }
+
+    const ruta = String(actividad.url_documento_entrega || actividad.documento_entrega || '').trim();
+    if (!ruta) {
+      return 'documento';
+    }
+
+    const limpia = ruta.split('?')[0].split('#')[0];
+    const partes = limpia.replace(/\\/g, '/').split('/').filter(Boolean);
+    return partes[partes.length - 1] || 'documento';
+  }
+
+  private obtenerExtensionDocumentoActividad(actividad: ActividadLocal): string {
+    const nombre = this.obtenerNombreDocumentoActividad(actividad).toLowerCase();
+    const partes = nombre.split('.');
+    return partes.length > 1 ? partes[partes.length - 1] : '';
+  }
+
+  private liberarUrlTemporalActividad(actividad: ActividadLocal, url: string): void {
+    if (!actividad.archivoEntregaLocal || !url.startsWith('blob:')) {
+      return;
+    }
+
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  private construirUrlArchivo(ruta: string): string {
+    if (ruta.startsWith('http://') || ruta.startsWith('https://') || ruta.startsWith('data:') || ruta.startsWith('blob:')) {
+      return ruta;
+    }
+
+    const base = environment.api.filesBaseUrl.replace(/\/$/, '');
+    const rutaNormalizada = String(ruta || '').replace(/\\/g, '/').trim();
+
+    if (rutaNormalizada.startsWith('/files/') || rutaNormalizada.startsWith('/files-matriz/') || rutaNormalizada.startsWith('/files-documentos/')) {
+      return this.codificarRutaUrl(rutaNormalizada);
+    }
+
+    if (rutaNormalizada.startsWith('files/') || rutaNormalizada.startsWith('files-matriz/') || rutaNormalizada.startsWith('files-documentos/')) {
+      return `/${this.codificarRutaUrl(rutaNormalizada).replace(/^\/+/, '')}`;
+    }
+
+    if (
+      rutaNormalizada.includes('/carpeta_matriz_documentos/') ||
+      rutaNormalizada.startsWith('carpeta_matriz_documentos/')
+    ) {
+      const rutaMatriz = rutaNormalizada
+        .replace(/^.*carpeta_matriz_documentos\//, '')
+        .replace(/^\/?carpeta_matriz_documentos\//, '')
+        .replace(/^\/+/, '');
+
+      return `${base.replace('/files', '/files-matriz')}/${this.codificarRutaUrl(rutaMatriz).replace(/^\/+/, '')}`;
+    }
+
+    const limpia = rutaNormalizada.replace(/^\/+/, '').replace(/^uploads\//, '');
+    return `${base}/${this.codificarRutaUrl(limpia).replace(/^\/+/, '')}`;
+  }
+
+  private codificarRutaUrl(ruta: string): string {
+    const [rutaSinHash, hash = ''] = String(ruta || '').split('#', 2);
+    const [path, query = ''] = rutaSinHash.split('?', 2);
+    const codificada = path
+      .split('/')
+      .map((segmento) => {
+        if (!segmento) {
+          return segmento;
+        }
+
+        try {
+          return encodeURIComponent(decodeURIComponent(segmento));
+        } catch {
+          return encodeURIComponent(segmento);
+        }
+      })
+      .join('/');
+
+    return `${codificada}${query ? `?${query}` : ''}${hash ? `#${hash}` : ''}`;
+  }
+
+  private liberarVisorDocumento(): void {
+    if (this.visorDocumentoUrlTemporal) {
+      URL.revokeObjectURL(this.visorDocumentoUrlTemporal);
+      this.visorDocumentoUrlTemporal = null;
+    }
+
+    this.actividadVistaPrevia = null;
+    this.documentoVistaPreviaSegura = null;
+    this.documentoVistaPrevia = null;
   }
 }

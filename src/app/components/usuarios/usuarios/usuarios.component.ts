@@ -66,7 +66,20 @@ export class UsuariosComponent implements OnInit {
         .replace(/^\/?carpeta_matriz_documentos\//, '')
         .replace(/^\/+/, '');
 
-      return `${this.servidorArchivos.replace('/files', '/files-matriz')}/${rutaMatriz}`;
+      return `${this.servidorArchivos.replace('/files', '/files-matriz')}/${rutaMatriz
+        .split('/')
+        .map((segmento) => {
+          if (!segmento) {
+            return segmento;
+          }
+
+          try {
+            return encodeURIComponent(decodeURIComponent(segmento));
+          } catch {
+            return encodeURIComponent(segmento);
+          }
+        })
+        .join('/')}`;
     }
 
     const rutaLimpia = rutaNormalizada.replace("uploads/","");

@@ -2,9 +2,11 @@
   padding: 24px;
   display: grid;
   gap: 14px;
+  width: 100%;
   max-width: 1320px;
   margin: 0 auto;
   background: linear-gradient(180deg, #f5fbff 0%, #f9fdff 100%);
+  box-sizing: border-box;
 }
 
 .encabezado {
@@ -17,16 +19,26 @@
 .encabezado h2 {
   margin: 0;
   color: #1b4f6e;
+  overflow-wrap: anywhere;
 }
 
 .encabezado p {
   margin: 4px 0;
   color: #4f7488;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .encabezado small {
   color: #6a8a9b;
+}
+
+.acciones-encabezado {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .panel {
@@ -37,6 +49,8 @@
   display: grid;
   gap: 12px;
   box-shadow: 0 14px 28px rgba(24, 74, 105, 0.08);
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .panel h3 {
@@ -61,6 +75,8 @@ textarea {
   border-radius: 10px;
   padding: 10px;
   font-size: 14px;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 textarea {
@@ -77,6 +93,7 @@ textarea {
   display: flex;
   gap: 8px;
   align-items: center;
+  min-width: 0;
 }
 
 .select-pregunta {
@@ -87,6 +104,7 @@ textarea {
   border-radius: 10px;
   border: 1px solid #b8d4e3;
   background: #ffffff;
+  text-overflow: ellipsis;
 }
 
 .archivo {
@@ -107,6 +125,8 @@ textarea {
   font-weight: 600;
   cursor: pointer;
   transition: transform 0.18s ease, box-shadow 0.18s ease;
+  min-height: 42px;
+  white-space: normal;
 }
 
 .btn-principal {
@@ -132,13 +152,21 @@ textarea {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+}
+
+.listado-head h3 {
+  overflow-wrap: anywhere;
 }
 
 .tabla-wrapper {
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: visible;
   border: 1px solid #d6e8f3;
   border-radius: 12px;
-  max-height: 72vh;
+  max-height: none;
+  min-width: 0;
+  -webkit-overflow-scrolling: touch;
 }
 
 table {
@@ -154,6 +182,7 @@ td {
   text-align: left;
   font-size: 12px;
   vertical-align: top;
+  overflow-wrap: anywhere;
 }
 
 th {
@@ -263,6 +292,36 @@ th {
   align-items: center;
 }
 
+.documentos-lista {
+  display: grid;
+  gap: 6px;
+}
+
+.documento-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #d5e8f3;
+  border-radius: 9px;
+  background: #ffffff;
+  padding: 6px 8px;
+  min-width: 0;
+}
+
+.documento-item span {
+  min-width: 0;
+  color: #315f76;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.documento-item-acciones {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .link-accion {
   border: none;
   background: transparent;
@@ -325,6 +384,7 @@ th {
   display: grid;
   grid-template-rows: auto 1fr;
   overflow: hidden;
+  min-width: 0;
 }
 
 .modal-preview-head {
@@ -404,6 +464,29 @@ th {
   }
 }
 
+@media (max-width: 900px) {
+  .trl-proyecto {
+    padding: 18px;
+  }
+
+  .panel {
+    padding: 14px;
+  }
+
+  table {
+    min-width: 760px;
+  }
+
+  th,
+  td {
+    padding: 8px;
+  }
+
+  .select-estado-inline {
+    max-width: none;
+  }
+}
+
 @media (max-width: 760px) {
   .trl-proyecto {
     padding: 16px;
@@ -411,10 +494,174 @@ th {
 
   .encabezado {
     flex-direction: column;
+    align-items: stretch;
+  }
+
+  .acciones-encabezado {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .acciones-encabezado .btn-secundario {
+    flex: 1 1 160px;
   }
 
   .controles-head {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .btn-principal,
+  .btn-secundario,
+  .select-pregunta {
+    width: 100%;
+  }
+
+  .modal-preview-backdrop {
+    padding: 14px;
+  }
+
+  .modal-preview {
+    width: 100%;
+    max-height: 92vh;
+  }
+
+  .modal-preview-head {
+    align-items: flex-start;
+  }
+
+  .modal-preview-head h4 {
+    overflow-wrap: anywhere;
+  }
+
+  .modal-preview-body iframe {
+    min-height: 62vh;
+  }
+}
+
+@media (max-width: 640px) {
+  .tabla-wrapper {
+    max-height: none;
+    overflow: visible;
+    border: none;
+    border-radius: 0;
+  }
+
+  table,
+  thead,
+  tbody,
+  tr,
+  th,
+  td {
+    display: block;
+  }
+
+  table {
+    min-width: 0;
+  }
+
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  tbody {
+    display: grid;
+    gap: 12px;
+  }
+
+  .fila-captura {
+    border: 1px solid #d6e8f3;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  td {
+    display: grid;
+    grid-template-columns: minmax(92px, 32%) minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    padding: 10px;
+  }
+
+  td::before {
+    color: #28546d;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  td:nth-child(1)::before {
+    content: 'TRL';
+  }
+
+  td:nth-child(2)::before {
+    content: 'N';
+  }
+
+  td:nth-child(3)::before {
+    content: 'PREGUNTA';
+  }
+
+  td:nth-child(4)::before {
+    content: 'CUMPLE';
+  }
+
+  td:nth-child(5)::before {
+    content: 'DOCUMENTO';
+  }
+
+  td:nth-child(6)::before {
+    content: 'OBSERVACION';
+  }
+
+  .cumple-cell {
+    text-align: left;
+  }
+
+  .cumple-cell input[type='checkbox'] {
+    margin-top: 0;
+  }
+
+  .dropzone {
+    margin-bottom: 0;
+  }
+
+  .documento-item {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 460px) {
+  .trl-proyecto {
+    padding: 12px;
+  }
+
+  .panel {
+    padding: 12px;
+    border-radius: 12px;
+  }
+
+  td {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .documento-item,
+  .documento-item-acciones,
+  .documento-acciones {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .modal-preview-head {
+    flex-direction: column;
+  }
+
+  .btn-cerrar {
+    width: 100%;
   }
 }

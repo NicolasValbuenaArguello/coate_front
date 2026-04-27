@@ -6,11 +6,20 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { forkJoin, Observable } from 'rxjs';
 
+import { environment } from '../../../../environments/environment';
 import {
   ProyectosService,
+  TrlDocumentoEvidencia,
   TrlRegistroItem,
   TrlRegistroPayload
 } from '../../../services/proyectos.service';
+
+interface DocumentoTrlVista {
+  nombre: string;
+  url: string;
+  ruta: string | null;
+  archivoLocal: File | null;
+}
 
 interface TrlChecklistRow {
   id: number | null;
@@ -21,7 +30,8 @@ interface TrlChecklistRow {
   estado_docuemento_entrega: string;
   observaciones: string;
   documento_evidencia: string | null;
-  archivoLocal: File | null;
+  documentosRemotos: DocumentoTrlVista[];
+  archivosLocales: File[];
   enArrastre: boolean;
   dirty: boolean;
   guardando: boolean;
@@ -56,6 +66,7 @@ export class TablaTrlProyectoComponent implements OnInit, OnDestroy {
   modalPreviewEsPdf = false;
 
   private previewObjectUrl: string | null = null;
+  private readonly servidorArchivos = environment.api.filesBaseUrl.replace(/\/$/, '');
 
   constructor(
     private route: ActivatedRoute,
@@ -82,14 +93,39 @@ export class TablaTrlProyectoComponent implements OnInit, OnDestroy {
   }
 
   volverAlListado(): void {
+    if (!this.confirmarSalidaConCambiosPendientes()) {
+      return;
+    }
+
     this.router.navigate(['/proyectos/listado']);
+  }
+
+  irAHome(): void {
+    if (!this.confirmarSalidaConCambiosPendientes()) {
+      return;
+    }
+
+    this.router.navigate(['/home']);
+  }
+
+  tieneCambiosPendientesSinGuardar(): boolean {
+    return this.filasChecklist.some((fila) => fila.dirty || fila.archivosLocales.length > 0);
+  }
+
+  confirmarSalidaConCambiosPendientes(): boolean {
+    if (!this.tieneCambiosPendientesSinGuardar()) {
+      return true;
+    }
+
+    return window.confirm(
+      'Tienes cambios pendientes por guardar en la matriz TRL. Si sales, perderas los archivos o cambios no guardados. ¿Deseas continuar?'
+    );
   }
 
   seleccionarEvidencia(event: Event, fila: TrlChecklistRow): void {
     const input = event.target as HTMLInputElement;
-    const file = input?.files?.[0] ?? null;
-    fila.archivoLocal = file;
-    fila.dirty = true;
+    const files = Array.from(input?.files ?? []);
+    this.agregarArchivosLocales(fila, files);
     input.value = '';
     fila.enArrastre = false;
   }
@@ -108,25 +144,24 @@ export class TablaTrlProyectoComponent implements OnInit, OnDestroy {
     event.preventDefault();
     fila.enArrastre = false;
 
-    const file = event.dataTransfer?.files?.[0] ?? null;
-    if (!file) {
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    this.agregarArchivosLocales(fila, files);
+  }
+
+  quitarEvidenciaLocal(fila: TrlChecklistRow, indice: number): void {
+    fila.archivosLocales.splice(indice, 1);
+    fila.dirty = true;
+  }
+
+  abrirPreviewDocumento(fila: TrlChecklistRow, documento?: DocumentoTrlVista): void {
+    this.limpiarPreviewTemporal();
+
+    const documentoSeleccionado = documento ?? this.documentosFila(fila)[0] ?? null;
+    if (!documentoSeleccionado) {
       return;
     }
 
-    fila.archivoLocal = file;
-    fila.dirty = true;
-  }
-
-  quitarEvidencia(fila: TrlChecklistRow): void {
-    fila.archivoLocal = null;
-    fila.dirty = true;
-  }
-
-  abrirPreviewDocumento(fila: TrlChecklistRow): void {
-    this.limpiarPreviewTemporal();
-
-    const archivoLocal = fila.archivoLocal;
-    const evidenciaRemota = fila.documento_evidencia;
+    const archivoLocal = documentoSeleccionado.archivoLocal;
 
     if (archivoLocal) {
       this.previewObjectUrl = URL.createObjectURL(archivoLocal);
@@ -139,11 +174,7 @@ export class TablaTrlProyectoComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (!evidenciaRemota) {
-      return;
-    }
-
-    const ruta = evidenciaRemota.trim();
+    const ruta = documentoSeleccionado.url.trim();
     if (!ruta) {
       return;
     }
@@ -151,7 +182,7 @@ export class TablaTrlProyectoComponent implements OnInit, OnDestroy {
     const extension = ruta.split('?')[0].split('.').pop()?.toLowerCase() || '';
     this.modalPreviewUrl = ruta;
     this.modalPreviewResourceUrl = this.sanitizer.bypassSecurityTrustResourceUrl(ruta);
-    this.modalPreviewTitulo = this.obtenerNombreDocumento(ruta);
+    this.modalPreviewTitulo = documentoSeleccionado.nombre || this.obtenerNombreDocumento(ruta);
     this.modalPreviewEsImagen = ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'svg'].includes(extension);
     this.modalPreviewEsPdf = extension === 'pdf';
     this.modalPreviewVisible = true;
@@ -168,7 +199,19 @@ export class TablaTrlProyectoComponent implements OnInit, OnDestroy {
   }
 
   tieneDocumento(fila: TrlChecklistRow): boolean {
-    return !!fila.archivoLocal || !!fila.documento_evidencia;
+    return this.documentosFila(fila).length > 0;
+  }
+
+  documentosFila(fila: TrlChecklistRow): DocumentoTrlVista[] {
+    return [
+      ...fila.documentosRemotos,
+      ...fila.archivosLocales.map((archivo) => ({
+        nombre: archivo.name,
+        url: '',
+        ruta: null,
+        archivoLocal: archivo
+      }))
+    ];
   }
 
   onFilaChange(fila: TrlChecklistRow): void {
@@ -204,7 +247,7 @@ export class TablaTrlProyectoComponent implements OnInit, OnDestroy {
       next: () => {
         fila.guardando = false;
         fila.dirty = false;
-        fila.archivoLocal = null;
+        fila.archivosLocales = [];
         this.exito = 'Fila guardada correctamente.';
         this.cargarRegistros();
       },
@@ -343,9 +386,10 @@ export class TablaTrlProyectoComponent implements OnInit, OnDestroy {
         fila.id = null;
         fila.cumple_trl = false;
         fila.documento_evidencia = null;
+        fila.documentosRemotos = [];
         fila.observaciones = '';
         fila.estado_docuemento_entrega = 'Pendiente';
-        fila.archivoLocal = null;
+        fila.archivosLocales = [];
         fila.enArrastre = false;
         fila.dirty = false;
         fila.guardando = false;
@@ -355,9 +399,10 @@ export class TablaTrlProyectoComponent implements OnInit, OnDestroy {
       fila.id = registro.id;
       fila.cumple_trl = !!registro.cumple_trl;
       fila.documento_evidencia = registro.documento_evidencia;
+      fila.documentosRemotos = this.normalizarDocumentosRegistro(registro);
       fila.observaciones = registro.observaciones || '';
       fila.estado_docuemento_entrega = registro.estado_docuemento_entrega || 'Pendiente';
-      fila.archivoLocal = null;
+      fila.archivosLocales = [];
       fila.enArrastre = false;
       fila.dirty = false;
       fila.guardando = false;
@@ -372,8 +417,149 @@ export class TablaTrlProyectoComponent implements OnInit, OnDestroy {
       cumple_trl: !!fila.cumple_trl,
       observaciones: fila.observaciones,
       estado_docuemento_entrega: fila.estado_docuemento_entrega,
-      documento_evidencia: fila.archivoLocal
+      documento_evidencia: fila.archivosLocales
     };
+  }
+
+  private agregarArchivosLocales(fila: TrlChecklistRow, archivos: File[]): void {
+    if (!archivos.length) {
+      return;
+    }
+
+    const clavesActuales = new Set(fila.archivosLocales.map((archivo) => `${archivo.name}-${archivo.size}-${archivo.lastModified}`));
+    archivos.forEach((archivo) => {
+      const clave = `${archivo.name}-${archivo.size}-${archivo.lastModified}`;
+      if (!clavesActuales.has(clave)) {
+        fila.archivosLocales.push(archivo);
+        clavesActuales.add(clave);
+      }
+    });
+
+    fila.dirty = true;
+  }
+
+  private normalizarDocumentosRegistro(registro: TrlRegistroItem): DocumentoTrlVista[] {
+    const documentosApi = Array.isArray(registro.documentos_evidencia) ? registro.documentos_evidencia : [];
+    const documentos = documentosApi
+      .map((documento) => this.normalizarDocumentoApi(documento))
+      .filter((documento): documento is DocumentoTrlVista => !!documento);
+
+    if (documentos.length) {
+      return documentos;
+    }
+
+    return this.extraerRutasDocumentoLegacy(registro.documento_evidencia).map((ruta) => ({
+      nombre: this.obtenerNombreDocumento(ruta),
+      url: this.construirUrlDocumento(ruta),
+      ruta,
+      archivoLocal: null
+    }));
+  }
+
+  private normalizarDocumentoApi(documento: TrlDocumentoEvidencia): DocumentoTrlVista | null {
+    const url = String(documento?.url || documento?.ruta || '').trim();
+    if (!url) {
+      return null;
+    }
+
+    return {
+      nombre: String(documento?.nombre || this.obtenerNombreDocumento(url)),
+      url: this.construirUrlDocumento(url),
+      ruta: documento?.ruta || null,
+      archivoLocal: null
+    };
+  }
+
+  private construirUrlDocumento(ruta: string): string {
+    const valor = String(ruta || '').replace(/\\/g, '/').trim();
+    if (!valor || valor.startsWith('http://') || valor.startsWith('https://') || valor.startsWith('blob:') || valor.startsWith('data:')) {
+      return valor;
+    }
+
+    if (valor.startsWith('/files/') || valor.startsWith('/files-matriz/') || valor.startsWith('/files-documentos/')) {
+      const origen = this.obtenerOrigenServidorArchivos();
+      return origen ? `${origen}${this.codificarRutaUrl(valor)}` : this.codificarRutaUrl(valor);
+    }
+
+    if (valor.startsWith('files/') || valor.startsWith('files-matriz/') || valor.startsWith('files-documentos/')) {
+      const origen = this.obtenerOrigenServidorArchivos();
+      const rutaCodificada = `/${this.codificarRutaUrl(valor).replace(/^\/+/, '')}`;
+      return origen ? `${origen}${rutaCodificada}` : rutaCodificada;
+    }
+
+    if (valor.includes('/carpeta_matriz_documentos/') || valor.startsWith('carpeta_matriz_documentos/')) {
+      const rutaMatriz = valor
+        .replace(/^.*carpeta_matriz_documentos\//, '')
+        .replace(/^\/?carpeta_matriz_documentos\//, '')
+        .replace(/^\/+/, '');
+      return `${this.servidorArchivos.replace('/files', '/files-matriz')}/${this.codificarRutaUrl(rutaMatriz).replace(/^\/+/, '')}`;
+    }
+
+    return `${this.servidorArchivos}/${this.codificarRutaUrl(valor.replace(/^\/+/, '').replace(/^uploads\//, '')).replace(/^\/+/, '')}`;
+  }
+
+  private obtenerOrigenServidorArchivos(): string {
+    if (!this.servidorArchivos.startsWith('http://') && !this.servidorArchivos.startsWith('https://')) {
+      return '';
+    }
+
+    try {
+      return new URL(this.servidorArchivos).origin;
+    } catch {
+      return '';
+    }
+  }
+
+  private codificarRutaUrl(ruta: string): string {
+    return String(ruta || '')
+      .split('/')
+      .map((segmento) => {
+        if (!segmento) {
+          return segmento;
+        }
+
+        try {
+          return encodeURIComponent(decodeURIComponent(segmento));
+        } catch {
+          return encodeURIComponent(segmento);
+        }
+      })
+      .join('/');
+  }
+
+  private extraerRutasDocumentoLegacy(valor: string | null): string[] {
+    const texto = String(valor || '').trim();
+    if (!texto) {
+      return [];
+    }
+
+    try {
+      const data = JSON.parse(texto);
+      if (Array.isArray(data)) {
+        return data
+          .map((item) => {
+            if (typeof item === 'string') {
+              return item;
+            }
+
+            if (item && typeof item === 'object') {
+              return String(item.ruta || item.url || '');
+            }
+
+            return '';
+          })
+          .filter((item) => !!item.trim());
+      }
+
+      if (data && typeof data === 'object') {
+        const ruta = String(data.ruta || data.url || '').trim();
+        return ruta ? [ruta] : [];
+      }
+    } catch {
+      return [texto];
+    }
+
+    return [texto];
   }
 
   private obtenerClavePregunta(fila: TrlChecklistRow): string {
@@ -482,7 +668,8 @@ export class TablaTrlProyectoComponent implements OnInit, OnDestroy {
           estado_docuemento_entrega: 'Pendiente',
           observaciones: '',
           documento_evidencia: null,
-          archivoLocal: null,
+          documentosRemotos: [],
+          archivosLocales: [],
           enArrastre: false,
           dirty: false,
           guardando: false

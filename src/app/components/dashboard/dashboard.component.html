@@ -1,20 +1,100 @@
-<div class="dashboard-page">
-  <div class="dashboard-wrapper">
-    <h2>Bienvenido a COATE</h2>
-    <p>Acceso autorizado al sistema</p>
-    <div class="kpis">
-      <article class="kpi-card">
-        <h3>Usuarios</h3>
-        <p>1,254</p>
+<section class="dashboard-page">
+  <div class="dashboard-shell" #dashboardExportArea>
+    <header class="hero-panel">
+      <div class="hero-copy">
+        <span class="eyebrow">Home de proyectos</span>
+        <h1>Tablero operativo de proyectos</h1>
+        <p>Consulta el avance documental, el estado del diagrama de Gantt y el progreso TRL de cada proyecto desde una sola vista.</p>
+      </div>
+
+      <div class="hero-actions">
+        <button type="button" class="btn-ghost" (click)="cargarDashboard()">Actualizar</button>
+        <button type="button" class="btn-ghost" (click)="exportarDashboardPdf()" [disabled]="exportandoPdf || cargando || !proyectos.length">
+          {{ exportandoPdf ? 'Generando PDF...' : 'Descargar informe PDF' }}
+        </button>
+        <button type="button" class="btn-primary" (click)="irAListadoProyectos()">Ir al listado</button>
+      </div>
+    </header>
+
+    <section class="metrics-grid">
+      <article class="metric-card" *ngFor="let metrica of metricasGlobales">
+        <span>{{ metrica.label }}</span>
+        <strong>{{ metrica.value }}</strong>
+        <small>{{ metrica.helper }}</small>
       </article>
-      <article class="kpi-card">
-        <h3>Órdenes</h3>
-        <p>312</p>
+    </section>
+
+    <p class="dashboard-state" *ngIf="cargando">Cargando dashboard de proyectos...</p>
+    <p class="dashboard-state error" *ngIf="error">{{ error }}</p>
+    <p class="dashboard-state" *ngIf="mensajeExportacion && !error">{{ mensajeExportacion }}</p>
+
+    <section class="projects-grid" *ngIf="!cargando && !error && proyectos.length">
+      <article class="project-card" *ngFor="let proyecto of proyectos; trackBy: trackByProyecto" (click)="irADocumentacion(proyecto.id)">
+        <div class="project-head">
+          <div>
+            <small>{{ proyecto.numeroMatricula }} · {{ proyecto.unidad }}</small>
+            <h2>{{ proyecto.titulo }}</h2>
+            <p>{{ proyecto.tituloCorto || 'Sin titulo corto' }}</p>
+          </div>
+
+          <div class="project-score">
+            <span>Avance general</span>
+            <strong>{{ proyecto.avanceGeneral }}%</strong>
+          </div>
+        </div>
+
+        <div class="project-meta">
+          <span *ngIf="proyecto.tipoProyecto">{{ proyecto.tipoProyecto }}</span>
+          <span *ngIf="proyecto.fechaInicio">Inicio: {{ proyecto.fechaInicio | date:'yyyy-MM-dd' }}</span>
+        </div>
+
+        <div class="progress-list">
+          <button type="button" class="progress-card" (click)="irADocumentacion(proyecto.id)">
+            <div class="progress-copy">
+              <strong>Documentacion</strong>
+              <small>{{ proyecto.documentosCargados }}/{{ proyecto.totalDocumentos || 0 }} documentos cargados</small>
+            </div>
+            <div class="progress-meter">
+              <span>{{ proyecto.avanceDocumentos }}%</span>
+              <div class="bar-track"><div class="bar-fill docs" [style.width.%]="proyecto.avanceDocumentos"></div></div>
+            </div>
+          </button>
+
+          <button type="button" class="progress-card" (click)="irAGantt(proyecto.id, $event)">
+            <div class="progress-copy">
+              <strong>Diagrama de Gantt</strong>
+              <small>{{ proyecto.actividadesConDocumento }}/{{ proyecto.totalActividades || 0 }} actividades con documento</small>
+            </div>
+            <div class="progress-meter">
+              <span>{{ proyecto.avanceGantt }}%</span>
+              <div class="bar-track"><div class="bar-fill gantt" [style.width.%]="proyecto.avanceGantt"></div></div>
+            </div>
+          </button>
+
+          <button type="button" class="progress-card" (click)="irATrl(proyecto.id, $event)">
+            <div class="progress-copy">
+              <strong>TRL</strong>
+              <small>{{ proyecto.trlCumplidos }}/{{ proyecto.totalTrl }} checklist cumplidos</small>
+            </div>
+            <div class="progress-meter">
+              <span>{{ proyecto.avanceTrl }}%</span>
+              <div class="bar-track"><div class="bar-fill trl" [style.width.%]="proyecto.avanceTrl"></div></div>
+            </div>
+          </button>
+        </div>
+
+        <footer class="project-footer">
+          <button type="button" class="link-chip" (click)="irADocumentacion(proyecto.id)">Abrir documentacion</button>
+          <button type="button" class="link-chip" (click)="irAGantt(proyecto.id, $event)">Abrir Gantt</button>
+          <button type="button" class="link-chip" (click)="irATrl(proyecto.id, $event)">Abrir TRL</button>
+        </footer>
       </article>
-      <article class="kpi-card">
-        <h3>Reportes</h3>
-        <p>24</p>
-      </article>
-    </div>
+    </section>
+
+    <section class="empty-panel" *ngIf="!cargando && !error && !proyectos.length">
+      <h2>No hay proyectos para mostrar</h2>
+      <p>Cuando existan proyectos registrados, este tablero mostrara sus avances de documentacion, Gantt y TRL.</p>
+      <button type="button" class="btn-primary" (click)="irAListadoProyectos()">Ir al listado de proyectos</button>
+    </section>
   </div>
-</div>
+</section>

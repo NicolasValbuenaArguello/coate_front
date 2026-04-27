@@ -12,6 +12,7 @@ import { NosotrosComponent } from './components/nosotros/nosotros.component';
 import { PlaceholderPageComponent } from './components/placeholder-page/placeholder-page.component';
 import { ListadoPlataformasComponent } from './components/plataformas/listado-plataformas/listado-plataformas.component';
 import { CrearProyectoComponent } from './components/proyectos/crear-proyecto/crear-proyecto.component';
+import { DashboardProyectosComponent } from './components/proyectos/dashboard-proyectos/dashboard-proyectos.component';
 import { DiagramaGanttProyectoComponent } from './components/proyectos/diagrama-gantt-proyecto/diagrama-gantt-proyecto.component';
 import { DocumentacionSoporteProyectoComponent } from './components/proyectos/documentacion-soporte-proyecto/documentacion-soporte-proyecto.component';
 import { ListadoProyectosComponent } from './components/proyectos/listado-proyectos/listado-proyectos.component';
@@ -19,6 +20,7 @@ import { TablaTrlProyectoComponent } from './components/proyectos/tabla-trl-proy
 import { CrearUsuarioComponent } from './components/usuarios/crear-usuario/crear-usuario.component';
 import { UsuariosComponent } from './components/usuarios/usuarios/usuarios.component';
 import { authGuard } from './guards/auth.guard';
+import { pendingGanttChangesGuard } from './guards/pending-gantt-changes.guard';
 import { PrivateLayoutComponent } from './layouts/private-layout/private-layout.component';
 
 export const routes: Routes = [
@@ -102,7 +104,8 @@ export const routes: Routes = [
       },
       {
         path: 'proyectos/:id/diagrama-gantt',
-        component: DiagramaGanttProyectoComponent
+        component: DiagramaGanttProyectoComponent,
+        canDeactivate: [pendingGanttChangesGuard]
       },
       {
         path: 'proyectos/:id/trl',
@@ -114,11 +117,7 @@ export const routes: Routes = [
       },
       {
         path: 'proyectos/dashboard',
-        component: PlaceholderPageComponent,
-        data: {
-          title: 'Proyectos Dashboard',
-          description: 'Dashboard de proyectos'
-        }
+        component: DashboardProyectosComponent
       },
 
       // CHAT

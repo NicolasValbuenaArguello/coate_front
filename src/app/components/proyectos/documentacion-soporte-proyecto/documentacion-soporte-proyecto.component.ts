@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -8,23 +8,35 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { environment } from '../../../../environments/environment';
 import {
   ProyectosService,
+  SoporteProyectoArchivo,
   SoporteProyectoPayload,
   SoporteProyectoRegistro
 } from '../../../services/proyectos.service';
 
-type EstadoDocumento = 'Pendiente' | 'En revision' | 'Aprobado' | 'Rechazado';
+type EstadoDocumento = string;
+
+interface DocumentoSoporteItem {
+  id: string;
+  nombre: string;
+  archivoLocal: File | null;
+  archivoLocalUrl: string | null;
+  archivoRemoto: string | null;
+  fecha: string;
+  estado: EstadoDocumento;
+}
 
 interface ModuloSoporte {
   modulo: string;
   tabla: string;
   nombre: string;
   descripcion: string;
+  existeRegistro: boolean;
   habilitado: boolean;
   fecha: string;
   estado: EstadoDocumento;
-  archivoLocal: File | null;
-  archivoRemoto: string | null;
-  archivoLocalUrl: string | null;
+  documentosLocales: DocumentoSoporteItem[];
+  documentosRemotos: DocumentoSoporteItem[];
+  documentoActivoId: string | null;
   guardando: boolean;
   error: string;
   exito: string;
@@ -44,8 +56,9 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
   cargando = false;
   mensajeGlobal = '';
   terminoBusquedaModulo = '';
+  vistaPreviaUrl: string | null = null;
 
-  readonly estados: EstadoDocumento[] = ['Pendiente', 'En revision', 'Aprobado', 'Rechazado'];
+  readonly estados: EstadoDocumento[] = ['Pendiente', 'CARGADO', 'En revision', 'Aprobado', 'Rechazado'];
   moduloSeleccionadoId = 'acta_cierre';
 
   readonly modulos: ModuloSoporte[] = [
@@ -78,6 +91,7 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
   constructor(
     private route: ActivatedRoute,
     private router: Router,
+    private http: HttpClient,
     private proyectosService: ProyectosService,
     private sanitizer: DomSanitizer
   ) {}
@@ -96,10 +110,14 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
   }
 
   ngOnDestroy(): void {
+    this.liberarVistaPrevia();
+
     this.modulos.forEach((modulo) => {
-      if (modulo.archivoLocalUrl) {
-        URL.revokeObjectURL(modulo.archivoLocalUrl);
-      }
+      modulo.documentosLocales.forEach((documento) => {
+        if (documento.archivoLocalUrl) {
+          URL.revokeObjectURL(documento.archivoLocalUrl);
+        }
+      });
     });
   }
 
@@ -107,20 +125,26 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
     this.router.navigate(['/proyectos/listado']);
   }
 
+  irAHome(): void {
+    this.router.navigate(['/home']);
+  }
+
   seleccionarArchivo(modulo: ModuloSoporte, event: Event): void {
     const input = event.target as HTMLInputElement;
-    const file = input?.files?.[0] ?? null;
+    const archivo = input?.files?.[0] ?? null;
 
-    if (!file) {
+    if (!archivo) {
       return;
     }
 
-    this.asignarArchivo(modulo, file);
+    this.asignarArchivo(modulo, archivo);
     input.value = '';
   }
 
   seleccionarModulo(modulo: ModuloSoporte): void {
     this.moduloSeleccionadoId = modulo.modulo;
+    this.sincronizarDocumentoActivo(modulo);
+    this.actualizarVistaPrevia();
   }
 
   onDragOver(event: DragEvent): void {
@@ -141,27 +165,39 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
     event.preventDefault();
     modulo.enArrastre = false;
 
-    const file = event.dataTransfer?.files?.[0] ?? null;
-    if (!file) {
+    const archivo = event.dataTransfer?.files?.[0] ?? null;
+    if (!archivo) {
       return;
     }
 
-    this.asignarArchivo(modulo, file);
+    this.asignarArchivo(modulo, archivo);
   }
 
-  quitarArchivoLocal(modulo: ModuloSoporte): void {
-    if (modulo.archivoLocalUrl) {
-      URL.revokeObjectURL(modulo.archivoLocalUrl);
+  quitarArchivoLocal(modulo: ModuloSoporte, documentoId: string): void {
+    const indice = modulo.documentosLocales.findIndex((documento) => documento.id === documentoId);
+    if (indice < 0) {
+      return;
     }
 
-    modulo.archivoLocal = null;
-    modulo.archivoLocalUrl = null;
-    modulo.habilitado = !!modulo.archivoRemoto;
+    const [documento] = modulo.documentosLocales.splice(indice, 1);
+    if (documento?.archivoLocalUrl) {
+      URL.revokeObjectURL(documento.archivoLocalUrl);
+    }
+
+    modulo.habilitado = this.obtenerDocumentosModulo(modulo).length > 0;
     modulo.exito = '';
+    this.sincronizarDocumentoActivo(modulo);
+    this.actualizarVistaPrevia();
   }
 
-  previsualizarArchivo(modulo: ModuloSoporte): void {
-    const url = this.obtenerUrlDocumento(modulo);
+  seleccionarDocumento(modulo: ModuloSoporte, documentoId: string): void {
+    this.moduloSeleccionadoId = modulo.modulo;
+    modulo.documentoActivoId = documentoId;
+    this.actualizarVistaPrevia();
+  }
+
+  previsualizarDocumento(documento: DocumentoSoporteItem | null): void {
+    const url = this.obtenerUrlDocumento(documento);
     if (!url) {
       return;
     }
@@ -177,35 +213,31 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
     modulo.error = '';
     modulo.exito = '';
 
-    if (!modulo.archivoLocal && !modulo.archivoRemoto) {
-      modulo.error = 'Debes adjuntar un documento antes de guardar.';
+    const documentoLocal = modulo.documentosLocales[0] ?? null;
+    const tieneDocumentosRemotos = modulo.documentosRemotos.length > 0;
+    const tieneMetadata = this.moduloTieneMetadata(modulo);
+
+    if (!documentoLocal && !tieneDocumentosRemotos && !tieneMetadata) {
+      modulo.error = 'Debes adjuntar un documento o diligenciar metadatos antes de guardar.';
       return;
     }
 
     const payload: SoporteProyectoPayload = {
-      modulo: modulo.modulo,
+      tipoDocumento: modulo.modulo,
       tabla: modulo.tabla,
-      habilitado: !!modulo.archivoLocal || !!modulo.archivoRemoto,
-      fecha: modulo.fecha || null,
-      estado: modulo.estado,
-      documento: modulo.archivoLocal
+      fechaDocumento: modulo.fecha || documentoLocal?.fecha || null,
+      estadoDocumento: modulo.estado || documentoLocal?.estado || null,
+      valorDocumento: documentoLocal ? true : undefined,
+      archivo: documentoLocal?.archivoLocal ?? null
     };
 
     modulo.guardando = true;
 
-    this.proyectosService.guardarDocumentacionSoporte(this.proyectoId, payload).subscribe({
-      next: (respuesta) => {
+    this.proyectosService.guardarDocumentacionSoporte(this.proyectoId, payload, modulo.existeRegistro).subscribe({
+      next: () => {
+        this.liberarDocumentosLocales(modulo);
         modulo.guardando = false;
-        modulo.exito = 'Documento guardado correctamente.';
-        modulo.archivoRemoto = respuesta?.documento ?? modulo.archivoRemoto;
-        modulo.habilitado = true;
-
-        if (modulo.archivoLocalUrl) {
-          URL.revokeObjectURL(modulo.archivoLocalUrl);
-        }
-
-        modulo.archivoLocal = null;
-        modulo.archivoLocalUrl = null;
+        this.recargarModuloDesdeServidor(modulo.modulo, documentoLocal ? 'Documento guardado correctamente.' : 'Metadatos actualizados correctamente.');
       },
       error: (error: HttpErrorResponse) => {
         modulo.guardando = false;
@@ -216,6 +248,18 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
 
   trackByModulo(_: number, modulo: ModuloSoporte): string {
     return modulo.modulo;
+  }
+
+  trackByDocumento(_: number, documento: DocumentoSoporteItem): string {
+    return documento.id;
+  }
+
+  documentosModulo(modulo: ModuloSoporte): DocumentoSoporteItem[] {
+    return this.obtenerDocumentosModulo(modulo);
+  }
+
+  totalDocumentosModulo(modulo: ModuloSoporte): number {
+    return this.obtenerDocumentosModulo(modulo).length;
   }
 
   get moduloSeleccionado(): ModuloSoporte | null {
@@ -243,11 +287,7 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
   }
 
   get urlDocumentoSeleccionado(): string | null {
-    if (!this.moduloSeleccionado) {
-      return null;
-    }
-
-    return this.obtenerUrlDocumento(this.moduloSeleccionado);
+    return this.vistaPreviaUrl || this.obtenerUrlDocumento(this.documentoSeleccionadoActual);
   }
 
   get urlDocumentoSeguro(): SafeResourceUrl | null {
@@ -260,25 +300,21 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
   }
 
   get nombreDocumentoSeleccionado(): string {
-    const modulo = this.moduloSeleccionado;
-    if (!modulo) {
+    const documento = this.documentoSeleccionadoActual;
+    if (!documento) {
       return 'Sin modulo seleccionado';
     }
 
-    if (modulo.archivoLocal) {
-      return modulo.archivoLocal.name;
-    }
-
-    return modulo.archivoRemoto || 'Sin documento cargado';
+    return documento.nombre || 'Sin documento cargado';
   }
 
   get extensionDocumentoSeleccionado(): string {
-    const modulo = this.moduloSeleccionado;
-    if (!modulo) {
+    const documento = this.documentoSeleccionadoActual;
+    if (!documento) {
       return '-';
     }
 
-    const nombre = modulo.archivoLocal?.name || modulo.archivoRemoto || '';
+    const nombre = documento.nombre || '';
     const partes = nombre.split('.');
     if (partes.length < 2) {
       return 'archivo';
@@ -296,29 +332,29 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
   }
 
   get esImagenSeleccionada(): boolean {
-    const modulo = this.moduloSeleccionado;
-    if (!modulo) {
+    const documento = this.documentoSeleccionadoActual;
+    if (!documento) {
       return false;
     }
 
-    if (modulo.archivoLocal) {
-      return modulo.archivoLocal.type.startsWith('image/');
+    if (documento.archivoLocal) {
+      return documento.archivoLocal.type.startsWith('image/');
     }
 
-    return this.esExtensionImagen(modulo.archivoRemoto);
+    return this.esExtensionImagen(documento.archivoRemoto);
   }
 
   get esPdfSeleccionado(): boolean {
-    const modulo = this.moduloSeleccionado;
-    if (!modulo) {
+    const documento = this.documentoSeleccionadoActual;
+    if (!documento) {
       return false;
     }
 
-    if (modulo.archivoLocal) {
-      return modulo.archivoLocal.type === 'application/pdf';
+    if (documento.archivoLocal) {
+      return documento.archivoLocal.type === 'application/pdf';
     }
 
-    const ruta = (modulo.archivoRemoto || '').toLowerCase();
+    const ruta = (documento.archivoRemoto || documento.nombre || '').toLowerCase();
     return ruta.endsWith('.pdf');
   }
 
@@ -327,7 +363,8 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
   }
 
   extensionModulo(modulo: ModuloSoporte): string {
-    const nombre = modulo.archivoLocal?.name || modulo.archivoRemoto || '';
+    const documento = this.obtenerDocumentosModulo(modulo)[0];
+    const nombre = documento?.nombre || '';
     const partes = nombre.split('.');
     if (partes.length < 2) {
       return 'file';
@@ -344,14 +381,51 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
     return this.obtenerSiglaTipo(this.extensionModulo(modulo));
   }
 
+  siglaDocumento(documento: DocumentoSoporteItem): string {
+    return this.obtenerSiglaTipo(this.extensionDocumento(documento));
+  }
+
+  extensionDocumento(documento: DocumentoSoporteItem | null): string {
+    const nombre = documento?.nombre || '';
+    const partes = nombre.split('.');
+    if (partes.length < 2) {
+      return 'file';
+    }
+
+    return partes[partes.length - 1].toLowerCase();
+  }
+
   get progresoDocumentacion(): number {
     const total = this.modulos.length;
     if (!total) {
       return 0;
     }
 
-    const conDocumento = this.modulos.filter((modulo) => !!modulo.archivoLocal || !!modulo.archivoRemoto).length;
+    const conDocumento = this.modulos.filter((modulo) => this.obtenerDocumentosModulo(modulo).length > 0).length;
     return Math.round((conDocumento / total) * 100);
+  }
+
+  get totalDocumentosSeleccionados(): number {
+    const modulo = this.moduloSeleccionado;
+    if (!modulo) {
+      return 0;
+    }
+
+    return this.obtenerDocumentosModulo(modulo).length;
+  }
+
+  get documentoSeleccionadoActual(): DocumentoSoporteItem | null {
+    const modulo = this.moduloSeleccionado;
+    if (!modulo) {
+      return null;
+    }
+
+    const documentos = this.obtenerDocumentosModulo(modulo);
+    if (!documentos.length) {
+      return null;
+    }
+
+    return documentos.find((documento) => documento.id === modulo.documentoActivoId) || documentos[0];
   }
 
   limpiarBusquedaModulo(): void {
@@ -389,6 +463,7 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
       next: (registros) => {
         this.cargando = false;
         this.aplicarRegistros(registros || []);
+        this.actualizarVistaPrevia();
       },
       error: () => {
         this.cargando = false;
@@ -397,38 +472,53 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
   }
 
   private aplicarRegistros(registros: SoporteProyectoRegistro[]): void {
-    const mapa = new Map<string, SoporteProyectoRegistro>();
-
-    registros.forEach((registro) => {
-      if (!registro?.modulo) {
-        return;
-      }
-      mapa.set(registro.modulo, registro);
-    });
+    const mapaPorTipo = new Map<string, SoporteProyectoRegistro>();
+    const mapaPorTabla = new Map<string, SoporteProyectoRegistro>();
 
     this.modulos.forEach((modulo) => {
-      const registro = mapa.get(modulo.modulo);
+      modulo.documentosRemotos = [];
+      modulo.documentoActivoId = null;
+      modulo.existeRegistro = false;
+      modulo.habilitado = false;
+    });
+
+    registros.forEach((registro) => {
       if (!registro) {
         return;
       }
 
-      modulo.habilitado = !!registro.habilitado;
-      modulo.fecha = registro.fecha ? String(registro.fecha).slice(0, 10) : '';
-      modulo.estado = this.esEstadoValido(registro.estado) ? registro.estado : 'Pendiente';
-      modulo.archivoRemoto = registro.documento || null;
+      if (registro.tipoDocumento) {
+        mapaPorTipo.set(registro.tipoDocumento, registro);
+      }
+
+      if (registro.tabla) {
+        mapaPorTabla.set(registro.tabla, registro);
+      }
+    });
+
+    this.modulos.forEach((modulo) => {
+      const registro = mapaPorTipo.get(modulo.modulo) ?? mapaPorTipo.get(modulo.tabla) ?? mapaPorTabla.get(modulo.tabla);
+      if (!registro) {
+        return;
+      }
+
+      modulo.existeRegistro = registro.existeRegistro;
+      modulo.habilitado = !!registro.documento || !!registro.valorDocumento;
+      modulo.fecha = registro.fechaDocumento ? String(registro.fechaDocumento).slice(0, 10) : '';
+      modulo.estado = this.esEstadoValido(registro.estadoDocumento) ? registro.estadoDocumento : 'Pendiente';
+      modulo.documentosRemotos = this.crearDocumentosRemotos(registro);
+      this.sincronizarDocumentoActivo(modulo);
     });
   }
 
   private asignarArchivo(modulo: ModuloSoporte, archivo: File): void {
-    if (modulo.archivoLocalUrl) {
-      URL.revokeObjectURL(modulo.archivoLocalUrl);
-    }
-
-    modulo.archivoLocal = archivo;
-    modulo.archivoLocalUrl = URL.createObjectURL(archivo);
+    this.liberarDocumentosLocales(modulo);
+    modulo.documentosLocales = [this.crearDocumentoLocal(archivo, modulo)];
     modulo.habilitado = true;
     modulo.error = '';
     modulo.exito = '';
+    this.sincronizarDocumentoActivo(modulo, modulo.documentosLocales[0]?.id ?? null);
+      this.actualizarVistaPrevia();
   }
 
   private crearModulo(modulo: string, tabla: string, nombre: string, descripcion: string): ModuloSoporte {
@@ -437,12 +527,13 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
       tabla,
       nombre,
       descripcion,
+      existeRegistro: false,
       habilitado: false,
       fecha: '',
       estado: 'Pendiente',
-      archivoLocal: null,
-      archivoRemoto: null,
-      archivoLocalUrl: null,
+      documentosLocales: [],
+      documentosRemotos: [],
+      documentoActivoId: null,
       guardando: false,
       error: '',
       exito: '',
@@ -451,7 +542,7 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
   }
 
   private esEstadoValido(estado: string | null): estado is EstadoDocumento {
-    return estado === 'Pendiente' || estado === 'En revision' || estado === 'Aprobado' || estado === 'Rechazado';
+    return !!String(estado || '').trim();
   }
 
   private construirUrlArchivo(ruta: string): string {
@@ -460,21 +551,68 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
     }
 
     const base = environment.api.filesBaseUrl.replace(/\/$/, '');
-    const limpia = ruta.replace(/^\/+/, '').replace(/^uploads\//, '');
+    const rutaNormalizada = String(ruta || '').replace(/\\/g, '/').trim();
 
-    return `${base}/${limpia}`;
-  }
-
-  private obtenerUrlDocumento(modulo: ModuloSoporte): string | null {
-    if (modulo.archivoLocalUrl) {
-      return modulo.archivoLocalUrl;
+    if (rutaNormalizada.startsWith('/files/') || rutaNormalizada.startsWith('/files-matriz/') || rutaNormalizada.startsWith('/files-documentos/')) {
+      return this.codificarRutaUrl(rutaNormalizada);
     }
 
-    if (!modulo.archivoRemoto) {
+    if (rutaNormalizada.startsWith('files/') || rutaNormalizada.startsWith('files-matriz/') || rutaNormalizada.startsWith('files-documentos/')) {
+      return `/${this.codificarRutaUrl(rutaNormalizada).replace(/^\/+/, '')}`;
+    }
+
+    if (
+      rutaNormalizada.includes('/carpeta_matriz_documentos/') ||
+      rutaNormalizada.startsWith('carpeta_matriz_documentos/')
+    ) {
+      const rutaMatriz = rutaNormalizada
+        .replace(/^.*carpeta_matriz_documentos\//, '')
+        .replace(/^\/?carpeta_matriz_documentos\//, '')
+        .replace(/^\/+/, '');
+
+      return `${base.replace('/files', '/files-matriz')}/${this.codificarRutaUrl(rutaMatriz).replace(/^\/+/, '')}`;
+    }
+
+    const limpia = rutaNormalizada.replace(/^\/+/, '').replace(/^uploads\//, '');
+
+    return `${base}/${this.codificarRutaUrl(limpia).replace(/^\/+/, '')}`;
+  }
+
+  private codificarRutaUrl(ruta: string): string {
+    const [rutaSinHash, hash = ''] = String(ruta || '').split('#', 2);
+    const [path, query = ''] = rutaSinHash.split('?', 2);
+    const codificada = path
+      .split('/')
+      .map((segmento) => {
+        if (!segmento) {
+          return segmento;
+        }
+
+        try {
+          return encodeURIComponent(decodeURIComponent(segmento));
+        } catch {
+          return encodeURIComponent(segmento);
+        }
+      })
+      .join('/');
+
+    return `${codificada}${query ? `?${query}` : ''}${hash ? `#${hash}` : ''}`;
+  }
+
+  private obtenerUrlDocumento(documento: DocumentoSoporteItem | null): string | null {
+    if (!documento) {
       return null;
     }
 
-    return this.construirUrlArchivo(modulo.archivoRemoto);
+    if (documento.archivoLocalUrl) {
+      return documento.archivoLocalUrl;
+    }
+
+    if (!documento.archivoRemoto) {
+      return null;
+    }
+
+    return this.construirUrlArchivo(documento.archivoRemoto);
   }
 
   private esExtensionImagen(ruta: string | null): boolean {
@@ -558,6 +696,124 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
     return 'FILE';
   }
 
+  private obtenerDocumentosModulo(modulo: ModuloSoporte): DocumentoSoporteItem[] {
+    return [...modulo.documentosLocales, ...modulo.documentosRemotos];
+  }
+
+  private sincronizarDocumentoActivo(modulo: ModuloSoporte, preferidoId: string | null = null): void {
+    const documentos = this.obtenerDocumentosModulo(modulo);
+    if (!documentos.length) {
+      modulo.documentoActivoId = null;
+      return;
+    }
+
+    if (preferidoId && documentos.some((documento) => documento.id === preferidoId)) {
+      modulo.documentoActivoId = preferidoId;
+      return;
+    }
+
+    if (modulo.documentoActivoId && documentos.some((documento) => documento.id === modulo.documentoActivoId)) {
+      return;
+    }
+
+    modulo.documentoActivoId = documentos[0].id;
+  }
+
+  private crearDocumentoLocal(archivo: File, modulo: ModuloSoporte): DocumentoSoporteItem {
+    return {
+      id: `local-${modulo.modulo}-${crypto.randomUUID()}`,
+      nombre: archivo.name,
+      archivoLocal: archivo,
+      archivoLocalUrl: URL.createObjectURL(archivo),
+      archivoRemoto: null,
+      fecha: modulo.fecha,
+      estado: modulo.estado
+    };
+  }
+
+  private crearDocumentoRemoto(registro: SoporteProyectoRegistro, index: number): DocumentoSoporteItem {
+    return this.crearDocumentoRemotoDesdeArchivo(
+      {
+        nombre: '',
+        ruta: registro.documento,
+        url: null
+      },
+      registro,
+      index
+    );
+  }
+
+  private crearDocumentosRemotos(registro: SoporteProyectoRegistro): DocumentoSoporteItem[] {
+    if (Array.isArray(registro.archivos) && registro.archivos.length > 0) {
+      return registro.archivos.map((archivo, index) => this.crearDocumentoRemotoDesdeArchivo(archivo, registro, index));
+    }
+
+    if (!registro.documento) {
+      return [];
+    }
+
+    return [this.crearDocumentoRemoto(registro, 0)];
+  }
+
+  private crearDocumentoRemotoDesdeArchivo(
+    archivo: SoporteProyectoArchivo,
+    registro: SoporteProyectoRegistro,
+    index: number
+  ): DocumentoSoporteItem {
+    const ruta = archivo.url || archivo.ruta || registro.documento || `documento-${index}`;
+    const partes = ruta.split('/');
+    const nombre = archivo.nombre || partes[partes.length - 1] || ruta;
+
+    return {
+      id: `remoto-${registro.tipoDocumento}-${index}-${ruta}`,
+      nombre,
+      archivoLocal: null,
+      archivoLocalUrl: null,
+      archivoRemoto: ruta,
+      fecha: registro.fechaDocumento ? String(registro.fechaDocumento).slice(0, 10) : '',
+      estado: this.esEstadoValido(registro.estadoDocumento) ? registro.estadoDocumento : 'Pendiente'
+    };
+  }
+
+  private moduloTieneMetadata(modulo: ModuloSoporte): boolean {
+    return !!modulo.fecha || this.normalizarTexto(modulo.estado) !== 'pendiente';
+  }
+
+  private liberarDocumentosLocales(modulo: ModuloSoporte): void {
+    modulo.documentosLocales.forEach((documento) => {
+      if (documento.archivoLocalUrl) {
+        URL.revokeObjectURL(documento.archivoLocalUrl);
+      }
+    });
+
+    modulo.documentosLocales = [];
+    this.actualizarVistaPrevia();
+  }
+
+  private recargarModuloDesdeServidor(moduloId: string, mensajeExito: string): void {
+    if (!this.proyectoId) {
+      return;
+    }
+
+    this.proyectosService.obtenerDocumentacionSoporte(this.proyectoId).subscribe({
+      next: (registros) => {
+        this.aplicarRegistros(registros || []);
+        const modulo = this.modulos.find((item) => item.modulo === moduloId);
+        if (modulo) {
+          modulo.exito = mensajeExito;
+          modulo.error = '';
+        }
+        this.actualizarVistaPrevia();
+      },
+      error: () => {
+        const modulo = this.modulos.find((item) => item.modulo === moduloId);
+        if (modulo) {
+          modulo.exito = mensajeExito;
+        }
+      }
+    });
+  }
+
   private obtenerMensajeError(error: HttpErrorResponse, mensajeBase: string): string {
     const detalle = error?.error?.detail;
 
@@ -578,5 +834,68 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .trim();
+  }
+
+  private actualizarVistaPrevia(): void {
+    const documento = this.documentoSeleccionadoActual;
+
+    this.liberarVistaPrevia();
+
+    if (!documento) {
+      return;
+    }
+
+    if (documento.archivoLocalUrl) {
+      this.vistaPreviaUrl = documento.archivoLocalUrl;
+      return;
+    }
+
+    const url = this.obtenerUrlDocumento(documento);
+    if (!url) {
+      return;
+    }
+
+    if (!this.puedeIntentarVistaPreviaRemota(documento, url)) {
+      this.vistaPreviaUrl = url;
+      return;
+    }
+
+    this.http.get(url, { responseType: 'blob' }).subscribe({
+      next: (blob) => {
+        if (this.documentoSeleccionadoActual?.id !== documento.id) {
+          return;
+        }
+
+        this.liberarVistaPrevia();
+        this.vistaPreviaUrl = URL.createObjectURL(blob);
+      },
+      error: () => {
+        if (this.documentoSeleccionadoActual?.id !== documento.id) {
+          return;
+        }
+
+        this.vistaPreviaUrl = url;
+      }
+    });
+  }
+
+  private liberarVistaPrevia(): void {
+    if (this.vistaPreviaUrl && this.vistaPreviaUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(this.vistaPreviaUrl);
+    }
+
+    this.vistaPreviaUrl = null;
+  }
+
+  private puedeIntentarVistaPreviaRemota(documento: DocumentoSoporteItem, url: string): boolean {
+    if (documento.archivoLocal) {
+      return false;
+    }
+
+    if (!(this.esImagenSeleccionada || this.esPdfSeleccionado)) {
+      return false;
+    }
+
+    return url.startsWith('http://') || url.startsWith('https://');
   }
 }

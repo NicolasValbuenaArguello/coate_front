@@ -5,7 +5,10 @@
       <p>Consulta, filtra y revisa la informacion principal de los proyectos registrados.</p>
     </div>
 
-    <a class="btn-crear" routerLink="/proyectos/creacion">Nuevo proyecto</a>
+    <div class="encabezado-acciones">
+      <button type="button" class="btn-limpiar" (click)="irAHome()">Ir al home</button>
+      <a class="btn-crear" routerLink="/proyectos/creacion">Nuevo proyecto</a>
+    </div>
   </header>
 
   <form class="filtros" (ngSubmit)="buscar()">
