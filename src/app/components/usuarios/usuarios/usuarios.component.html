@@ -7,20 +7,23 @@
 <img 
 [src]="obtenerFoto(u.foto || u.foto_path)" 
 class="foto"
+(error)="onFotoError(u)"
 (click)="verFoto(u.foto || u.foto_path)"
 >
 
 <div class="datos">
 
-<h3>{{u.nombre}}</h3>
+<h3>{{u.usuario}}</h3>
 
 <div class="meta">
 <span><b>Usuario:</b> {{u.usuario}}</span>
+<span><b>Nombre completo:</b> {{u.nombre || 'Sin información personal'}}</span>
 <span><b>Correo:</b> {{u.correo}}</span>
 <span><b>Rol:</b> {{u.rol}}</span>
 <span><b>Grado:</b> {{u.grado}}</span>
 <span><b>Nivel unidad:</b> {{u.nivel_unidad || 'Sin definir'}}</span>
 <span><b>Unidad:</b> {{u.unidad_usuario || u.unidad || 'Sin definir'}}</span>
+<span><b>Estado:</b> {{u.activo ? 'Activo' : 'Inactivo'}}</span>
 </div>
 
 </div>

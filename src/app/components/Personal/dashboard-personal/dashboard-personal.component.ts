@@ -1,5 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 
@@ -24,10 +25,16 @@ interface FilaCategoria {
   valores: ValorPorGrado[];
 }
 
+interface ResumenCategoria {
+  fila: FilaCategoria;
+  total: number;
+  ancho: number;
+}
+
 @Component({
   selector: 'app-dashboard-personal',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, FormsModule],
   templateUrl: './dashboard-personal.component.html',
   styleUrls: ['./dashboard-personal.component.css']
 })
@@ -51,6 +58,8 @@ export class DashboardPersonalComponent implements OnInit {
   filas: FilaCategoria[] = [];
   gradoSeleccionado = '';
   categoriaSeleccionada = '';
+  categoriaFiltro = '';
+  buscarTexto = '';
   readonly skeletonItems = [1, 2, 3, 4];
 
   // Modal
@@ -157,8 +166,26 @@ export class DashboardPersonalComponent implements OnInit {
     this.categoriaSeleccionada = categoria;
   }
 
+  limpiarFiltros(): void {
+    this.gradoSeleccionado = '';
+    this.categoriaFiltro = '';
+    this.buscarTexto = '';
+    this.categoriaSeleccionada = this.filas[0]?.categoria ?? '';
+  }
+
+  get filasFiltradas(): FilaCategoria[] {
+    const texto = this.buscarTexto.trim().toUpperCase();
+    return this.filas.filter((fila) => {
+      const coincideCategoria = !this.categoriaFiltro || fila.categoria === this.categoriaFiltro;
+      const coincideTexto = !texto || fila.categoria.toUpperCase().includes(texto);
+      const coincideGrado = !this.gradoSeleccionado ||
+        fila.valores.some((valor) => valor.grado === this.gradoSeleccionado && valor.valor > 0);
+      return coincideCategoria && coincideTexto && coincideGrado;
+    });
+  }
+
   get categoriasCount(): number {
-    return this.filas.length;
+    return this.filasFiltradas.length;
   }
 
   get gradosCount(): number {
@@ -166,10 +193,11 @@ export class DashboardPersonalComponent implements OnInit {
   }
 
   get filaActiva(): FilaCategoria | null {
-    if (!this.filas.length) {
+    const filas = this.filasFiltradas;
+    if (!filas.length) {
       return null;
     }
-    return this.filas.find(f => f.categoria === this.categoriaSeleccionada) ?? this.filas[0];
+    return filas.find(f => f.categoria === this.categoriaSeleccionada) ?? filas[0];
   }
 
   get maxValorActual(): number {
@@ -178,6 +206,34 @@ export class DashboardPersonalComponent implements OnInit {
       return 0;
     }
     return Math.max(...fila.valores.map(v => v.valor), 0);
+  }
+
+  get categoriasDisponibles(): string[] {
+    return this.filas.map((fila) => fila.categoria);
+  }
+
+  get resumenCategorias(): ResumenCategoria[] {
+    const filas = this.filasFiltradas;
+    const resumen = filas.map((fila) => ({ fila, total: this.totalFila(fila), ancho: 0 }));
+    const maximo = Math.max(...resumen.map((item) => item.total), 1);
+    return resumen
+      .map((item) => ({ ...item, ancho: Math.round((item.total / maximo) * 100) }))
+      .sort((a, b) => b.total - a.total);
+  }
+
+  get totalRegistrosDisponible(): number | null {
+    // El endpoint entrega una matriz por categoría y grado, no un total único de personas.
+    return null;
+  }
+
+  totalFila(fila: FilaCategoria): number {
+    return fila.valores
+      .filter((valor) => !this.gradoSeleccionado || valor.grado === this.gradoSeleccionado)
+      .reduce((total, valor) => total + valor.valor, 0);
+  }
+
+  porcentaje(valor: number, total: number): number {
+    return total > 0 ? Math.round((valor / total) * 1000) / 10 : 0;
   }
 
   getColor(idx: number): string {

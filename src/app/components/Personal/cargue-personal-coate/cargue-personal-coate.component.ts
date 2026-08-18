@@ -1,11 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, finalize, forkJoin, of } from 'rxjs';
 
 import { PermisoService } from '../../../services/permiso.service';
+import { AuthService } from '../../../services/auth.service';
 import {
   CursoCombate,
+  CursoPersonalPayload,
   FotoPersonalCarrusel,
   Grado,
   HijoPayload,
@@ -67,8 +69,11 @@ export class CarguePersonalCoateComponent implements OnInit {
   cargandoDetalleRegistro = false;
   fotoActiva: { url: string; nombre: string } | null = null;
   arrastrandoFotos = false;
+  guardandoEdicion = false;
+  cursoFechaInicio = '';
+  cursoFechaFin = '';
 
-  cursosSeleccionados: CursoCombate[] = [];
+  cursosSeleccionados: CursoPersonalPayload[] = [];
   hijosRegistrados: HijoPayload[] = [];
   medallasRegistradas: MedallaPayload[] = [];
   fotosSeleccionadas: FotoSeleccionada[] = [];
@@ -129,8 +134,7 @@ export class CarguePersonalCoateComponent implements OnInit {
   hijoForm = this.fb.group({
     nombre_completo: ['', Validators.required],
     fecha_nacimiento: ['', Validators.required],
-    grado_estudio: [''],
-    edad: [0]
+    grado_estudio: ['']
   });
 
   medallaForm = this.fb.group({
@@ -140,6 +144,7 @@ export class CarguePersonalCoateComponent implements OnInit {
   });
 
   editForm = this.fb.group({
+    id_grado: ['', Validators.required],
     apellidos_nombres: ['', Validators.required],
     cc: [''],
     relacion_mando: [''],
@@ -150,10 +155,15 @@ export class CarguePersonalCoateComponent implements OnInit {
     sexo: [''],
     telefono: [''],
     rh: [''],
+    contacto_emergencia: [''],
+    telefono_emergencia: [''],
+    parentesco: [''],
     estado_civil: [''],
     escolaridad: [''],
     correo_personal: [''],
     correo_institucional: [''],
+    actitud_psicofisica: [''],
+    porcentaje_discapacidad: [0],
     fecha_inicio_novedad: [''],
     fecha_termino_novedad: [''],
     unidad_usuario: [''],
@@ -162,15 +172,16 @@ export class CarguePersonalCoateComponent implements OnInit {
 
   constructor(
     private permisoService: PermisoService,
-    private personalNovedadesService: PersonalNovedadesService
+    private personalNovedadesService: PersonalNovedadesService,
+    private authService: AuthService
   ) {}
 
   ngOnInit(): void {
     this.permisoService.cargar();
     this.cargarCatalogos();
     this.form.patchValue({
-      usuario_ingreso: localStorage.getItem('usuario') || '',
-      nivel_unidad: 'OTRA',
+      usuario_ingreso: this.authService.getUsuario() || '',
+      nivel_unidad: null,
       porcentaje_discapacidad: 0
     });
   }
@@ -204,6 +215,21 @@ export class CarguePersonalCoateComponent implements OnInit {
   get fotosDetalleRegistro(): FotoPersonalCarrusel[] {
     if (!this.registroDetalle) {
       return [];
+    }
+
+    if (this.detalleRegistroCompleto?.fotos) {
+      return this.detalleRegistroCompleto.fotos
+        .filter((foto) => !!foto.foto)
+        .map((foto) => ({
+          id_foto: foto.id_foto,
+          foto: foto.foto,
+          foto_path: foto.foto_path,
+          fecha_subida: foto.fecha_subida,
+          id_personal_novedad: this.registroDetalle!.id,
+          nombre: this.registroDetalle!.apellidos_nombres,
+          cargo_especialidad: this.registroDetalle!.cargo_especialidad || null,
+          unidad_usuario: this.registroDetalle!.unidad_usuario
+        }));
     }
 
     return this.fotosRegistros.filter(
@@ -267,7 +293,7 @@ export class CarguePersonalCoateComponent implements OnInit {
     }
 
     if (tipo === 'hijo') {
-      this.hijoForm.reset({ nombre_completo: '', fecha_nacimiento: '', grado_estudio: '', edad: 0 });
+      this.hijoForm.reset({ nombre_completo: '', fecha_nacimiento: '', grado_estudio: '' });
     }
 
     if (tipo === 'medalla') {
@@ -339,6 +365,7 @@ export class CarguePersonalCoateComponent implements OnInit {
     this.registroEditando = registro;
     this.errorModal = '';
     this.editForm.reset({
+      id_grado: String(registro.id_grado || ''),
       apellidos_nombres: registro.apellidos_nombres || '',
       cc: String(registro.cc || ''),
       relacion_mando: registro.relacion_mando || '',
@@ -349,10 +376,15 @@ export class CarguePersonalCoateComponent implements OnInit {
       sexo: registro.sexo || '',
       telefono: String(registro.telefono || ''),
       rh: registro.rh || '',
+      contacto_emergencia: registro.contacto_emergencia || '',
+      telefono_emergencia: String(registro.telefono_emergencia || ''),
+      parentesco: registro.parentesco || '',
       estado_civil: registro.estado_civil || '',
       escolaridad: registro.escolaridad || '',
       correo_personal: registro.correo_personal || '',
       correo_institucional: registro.correo_institucional || '',
+      actitud_psicofisica: registro.actitud_psicofisica || '',
+      porcentaje_discapacidad: registro.porcentaje_discapacidad ?? 0,
       fecha_inicio_novedad: registro.fecha_inicio_novedad || '',
       fecha_termino_novedad: registro.fecha_termino_novedad || '',
       unidad_usuario: registro.unidad_usuario || '',
@@ -373,10 +405,10 @@ export class CarguePersonalCoateComponent implements OnInit {
     }
 
     const value = this.editForm.getRawValue();
-    const actualizado: PersonalNovedadResumen = {
-      ...this.registroEditando,
+    const cambios: Partial<PersonalNovedadPayload> = {
+      id_grado: Number(value.id_grado || 0),
       apellidos_nombres: String(value.apellidos_nombres || '').trim(),
-      cc: Number(value.cc || 0),
+      cc: String(value.cc || '').trim(),
       relacion_mando: String(value.relacion_mando || '').trim(),
       ciclo: String(value.ciclo || '').trim(),
       actividad: String(value.actividad || '').trim(),
@@ -385,34 +417,61 @@ export class CarguePersonalCoateComponent implements OnInit {
       sexo: String(value.sexo || '').trim(),
       telefono: String(value.telefono || '').trim(),
       rh: String(value.rh || '').trim(),
+      contacto_emergencia: String(value.contacto_emergencia || '').trim(),
+      telefono_emergencia: String(value.telefono_emergencia || '').trim(),
+      parentesco: String(value.parentesco || '').trim(),
       estado_civil: String(value.estado_civil || '').trim(),
       escolaridad: String(value.escolaridad || '').trim(),
       correo_personal: String(value.correo_personal || '').trim(),
       correo_institucional: String(value.correo_institucional || '').trim(),
+      actitud_psicofisica: String(value.actitud_psicofisica || '').trim(),
+      porcentaje_discapacidad: value.porcentaje_discapacidad === null || value.porcentaje_discapacidad === undefined
+        ? null
+        : Number(value.porcentaje_discapacidad),
       fecha_inicio_novedad: String(value.fecha_inicio_novedad || '').trim(),
       fecha_termino_novedad: String(value.fecha_termino_novedad || '').trim(),
-      unidad_usuario: String(value.unidad_usuario || '').trim(),
-      nivel_unidad: String(value.nivel_unidad || '').trim()
+      unidad_usuario: String(value.unidad_usuario || '').trim() || null,
+      nivel_unidad: String(value.nivel_unidad || '').trim() || null
     };
 
-    this.registrosPersonal = this.registrosPersonal.map((item) =>
-      item.id === actualizado.id ? actualizado : item
-    );
-
-    if (this.registroDetalle?.id === actualizado.id) {
-      this.registroDetalle = actualizado;
+    this.errorModal = '';
+    if (this.guardandoEdicion) {
+      return;
     }
 
-    if (this.detalleRegistroCompleto?.id === actualizado.id) {
-      this.detalleRegistroCompleto = {
-        ...this.detalleRegistroCompleto,
-        ...actualizado
-      };
-    }
+    this.guardandoEdicion = true;
+    this.personalNovedadesService.actualizarPersonalNovedad(this.registroEditando.id, cambios).pipe(
+      finalize(() => this.guardandoEdicion = false)
+    ).subscribe({
+      next: () => {
+        const actualizado: PersonalNovedadResumen = {
+          ...this.registroEditando!,
+          ...cambios
+        } as PersonalNovedadResumen;
 
-    this.registroEditando = actualizado;
-    this.mensaje = 'Cambios actualizados en la vista actual del registro.';
-    this.modalActivo = 'registros';
+        this.registrosPersonal = this.registrosPersonal.map((item) =>
+          item.id === actualizado.id ? actualizado : item
+        );
+
+        if (this.registroDetalle?.id === actualizado.id) {
+          this.registroDetalle = actualizado;
+        }
+
+        if (this.detalleRegistroCompleto?.id === actualizado.id) {
+          this.detalleRegistroCompleto = {
+            ...this.detalleRegistroCompleto,
+            ...actualizado
+          };
+        }
+
+        this.registroEditando = actualizado;
+        this.mensaje = 'Cambios guardados correctamente.';
+        this.modalActivo = 'registros';
+      },
+      error: (error) => {
+        this.errorModal = this.obtenerMensajeError(error, 'No se pudieron guardar los cambios.');
+      }
+    });
   }
 
   abrirVisorFoto(url: string, nombre: string): void {
@@ -474,6 +533,10 @@ export class CarguePersonalCoateComponent implements OnInit {
   }
 
   guardarPersonal(): void {
+    if (this.guardando) {
+      return;
+    }
+
     if (!this.puedeCrearPersonal) {
       this.mensaje = 'No tiene permiso para crear registros en este módulo.';
       return;
@@ -512,10 +575,13 @@ export class CarguePersonalCoateComponent implements OnInit {
       correo_personal: String(rawValue.correo_personal || '').trim(),
       correo_institucional: String(rawValue.correo_institucional || '').trim(),
       actitud_psicofisica: String(rawValue.actitud_psicofisica || '').trim(),
-      porcentaje_discapacidad: Number(rawValue.porcentaje_discapacidad || 0),
-      usuario_ingreso: String(rawValue.usuario_ingreso || '').trim(),
-      nivel_unidad: String(rawValue.nivel_unidad || '').trim(),
-      unidad_usuario: String(rawValue.unidad_usuario || '').trim()
+      porcentaje_discapacidad:
+        rawValue.porcentaje_discapacidad === null || rawValue.porcentaje_discapacidad === undefined
+          ? null
+          : Number(rawValue.porcentaje_discapacidad),
+      usuario_ingreso: String(rawValue.usuario_ingreso || '').trim() || null,
+      nivel_unidad: String(rawValue.nivel_unidad || '').trim() || null,
+      unidad_usuario: String(rawValue.unidad_usuario || '').trim() || null
     };
 
     this.personalNovedadesService
@@ -526,17 +592,53 @@ export class CarguePersonalCoateComponent implements OnInit {
         this.medallasRegistradas,
         this.fotosSeleccionadas.map((foto) => foto.archivo)
       )
+      .pipe(finalize(() => {
+        this.guardando = false;
+      }))
       .subscribe({
         next: () => {
-          this.guardando = false;
           this.mensaje = 'Cargue de personal Coate guardado correctamente.';
           this.resetFormulario();
         },
-        error: () => {
-          this.guardando = false;
-          this.errorGuardado = 'No se pudo guardar el cargue. Verifique el contrato del endpoint /api/personal.';
+        error: (error) => {
+          this.errorGuardado = this.obtenerMensajeError(
+            error,
+            'No se pudo guardar el cargue. Verifique el contrato del endpoint /api/personal.'
+          );
         }
       });
+  }
+
+  private obtenerMensajeError(error: any, fallback: string): string {
+    const detalle = error?.error?.detail;
+    if (typeof detalle === 'string' && detalle.trim()) {
+      return detalle;
+    }
+
+    if (Array.isArray(detalle)) {
+      const mensajes = detalle
+        .map((item) => typeof item === 'string' ? item : item?.msg)
+        .filter((mensaje): mensaje is string => typeof mensaje === 'string' && !!mensaje.trim());
+
+      if (mensajes.length) {
+        return mensajes.join(' ');
+      }
+    }
+
+    switch (error?.status) {
+      case 400:
+        return 'Revise los datos ingresados.';
+      case 401:
+        return 'La sesión no es válida o ha expirado.';
+      case 403:
+        return 'No tiene permisos para crear registros de personal.';
+      case 422:
+        return 'El servidor rechazó algunos datos del formulario.';
+      case 500:
+        return 'Ocurrió un error interno al guardar.';
+      default:
+        return error?.error?.message || error?.message || fallback;
+    }
   }
 
   guardarGrado(): void {
@@ -620,7 +722,13 @@ export class CarguePersonalCoateComponent implements OnInit {
       return;
     }
 
-    this.hijosRegistrados = [...this.hijosRegistrados, this.hijoForm.getRawValue() as HijoPayload];
+    const value = this.hijoForm.getRawValue();
+    const payload: HijoPayload = {
+      nombre_completo: String(value.nombre_completo || '').trim(),
+      fecha_nacimiento: String(value.fecha_nacimiento || '').trim(),
+      grado_estudio: String(value.grado_estudio || '').trim()
+    };
+    this.hijosRegistrados = [...this.hijosRegistrados, payload];
     this.cerrarModal();
   }
 
@@ -664,8 +772,22 @@ export class CarguePersonalCoateComponent implements OnInit {
       return;
     }
 
-    this.cursosSeleccionados = [...this.cursosSeleccionados, curso];
+    if (this.cursoFechaInicio && this.cursoFechaFin && this.cursoFechaFin < this.cursoFechaInicio) {
+      this.errorModal = 'La fecha final del curso no puede ser anterior a la fecha inicial.';
+      return;
+    }
+
+    this.cursosSeleccionados = [...this.cursosSeleccionados, {
+      id: curso.id,
+      nombre: curso.nombre,
+      descripcion: curso.descripcion,
+      fecha_inicio: this.cursoFechaInicio || null,
+      fecha_fin: this.cursoFechaFin || null
+    }];
     this.cursoSeleccionActual = '';
+    this.cursoFechaInicio = '';
+    this.cursoFechaFin = '';
+    this.errorModal = '';
   }
 
   removerCurso(cursoId: number): void {
@@ -689,20 +811,21 @@ export class CarguePersonalCoateComponent implements OnInit {
 
   onDragOverFotos(event: DragEvent): void {
     event.preventDefault();
+    event.stopPropagation();
     this.arrastrandoFotos = true;
   }
 
   onDragLeaveFotos(event: DragEvent): void {
     event.preventDefault();
+    event.stopPropagation();
     this.arrastrandoFotos = false;
   }
 
   onDropFotos(event: DragEvent): void {
     event.preventDefault();
+    event.stopPropagation();
     this.arrastrandoFotos = false;
-    const files = Array.from(event.dataTransfer?.files ?? []).filter((file) =>
-      file.type.startsWith('image/')
-    );
+    const files = Array.from(event.dataTransfer?.files ?? []);
     this.agregarFotos(files);
   }
 
@@ -804,9 +927,9 @@ export class CarguePersonalCoateComponent implements OnInit {
       correo_institucional: '',
       actitud_psicofisica: '',
       porcentaje_discapacidad: 0,
-      usuario_ingreso: localStorage.getItem('usuario') || '',
-      nivel_unidad: 'OTRA',
-      unidad_usuario: ''
+      usuario_ingreso: this.authService.getUsuario() || '',
+      nivel_unidad: null,
+      unidad_usuario: null
     });
 
     this.cursoSeleccionActual = '';

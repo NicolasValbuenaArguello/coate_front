@@ -54,6 +54,10 @@
             Agregar
           </button>
         </div>
+        <div class="course-dates">
+          <label class="field"><span>Inicio</span><input type="date" [(ngModel)]="cursoFechaInicio" [ngModelOptions]="{ standalone: true }" /></label>
+          <label class="field"><span>Fin</span><input type="date" [(ngModel)]="cursoFechaFin" [ngModelOptions]="{ standalone: true }" /></label>
+        </div>
 
         <div class="empty-inline" *ngIf="!cursosSeleccionados.length">
           No hay cursos asociados todavía.
@@ -72,15 +76,6 @@
       </div>
 
       <div class="hero-actions">
-        <button type="button" class="btn btn-secondary" (click)="abrirModal('hijo')">
-          Registrar hijo
-        </button>
-        <button type="button" class="btn btn-secondary" (click)="abrirModal('medalla')">
-          Registrar medalla
-        </button>
-        <button type="button" class="btn btn-secondary" (click)="abrirModal('fotos')">
-          Adjuntar fotos
-        </button>
         <button
           type="button"
           class="btn btn-ghost"
@@ -128,7 +123,7 @@
 
         <label class="field">
           <span>Cédula</span>
-          <input type="number" formControlName="cc" />
+          <input type="text" formControlName="cc" inputmode="numeric" autocomplete="off" />
         </label>
 
         <label class="field">
@@ -300,7 +295,28 @@
         <div class="aux-card">
           <div class="aux-card-header">
             <strong>Cursos del registro</strong>
-            <span class="section-hint">Se seleccionan en la parte superior derecha</span>
+            <span class="section-hint">Asocie cursos catalogados al registro</span>
+          </div>
+
+          <div class="course-picker">
+            <select [(ngModel)]="cursoSeleccionActual" [ngModelOptions]="{ standalone: true }">
+              <option value="">Seleccione un curso guardado</option>
+              <option *ngFor="let curso of cursosDisponibles; trackBy: trackById" [value]="curso.id">
+                {{ curso.nombre }}
+              </option>
+            </select>
+            <button type="button" class="action-add-btn" (click)="agregarCursoSeleccionado()">
+              <span class="action-add-btn__icon" aria-hidden="true">+</span>
+              <span>Agregar curso</span>
+            </button>
+            <button type="button" class="action-add-btn" (click)="abrirModal('curso')">
+              <span class="action-add-btn__icon" aria-hidden="true">+</span>
+              <span>Nuevo curso</span>
+            </button>
+          </div>
+          <div class="course-dates">
+            <label class="field"><span>Inicio</span><input type="date" [(ngModel)]="cursoFechaInicio" [ngModelOptions]="{ standalone: true }" /></label>
+            <label class="field"><span>Fin</span><input type="date" [(ngModel)]="cursoFechaFin" [ngModelOptions]="{ standalone: true }" /></label>
           </div>
 
           <div class="empty-inline" *ngIf="!cursosSeleccionados.length">
@@ -322,7 +338,10 @@
         <div class="aux-card">
           <div class="aux-card-header">
             <strong>Hijos registrados</strong>
-            <button type="button" class="link-action" (click)="abrirModal('hijo')">Agregar hijo</button>
+            <button type="button" class="action-add-btn" (click)="abrirModal('hijo')">
+              <span class="action-add-btn__icon" aria-hidden="true">+</span>
+              <span>Agregar hijo</span>
+            </button>
           </div>
 
           <div class="empty-inline" *ngIf="!hijosRegistrados.length">
@@ -343,7 +362,10 @@
         <div class="aux-card">
           <div class="aux-card-header">
             <strong>Medallas registradas</strong>
-            <button type="button" class="link-action" (click)="abrirModal('medalla')">Agregar medalla</button>
+            <button type="button" class="action-add-btn" (click)="abrirModal('medalla')">
+              <span class="action-add-btn__icon" aria-hidden="true">+</span>
+              <span>Agregar medalla</span>
+            </button>
           </div>
 
           <div class="empty-inline" *ngIf="!medallasRegistradas.length">
@@ -374,7 +396,10 @@
             >
               Descargar bloque
             </button>
-            <button type="button" class="link-action" (click)="abrirModal('fotos')">Gestionar fotos</button>
+            <button type="button" class="action-add-btn" (click)="abrirModal('fotos')">
+              <span class="action-add-btn__icon" aria-hidden="true">+</span>
+              <span>Adjuntar fotos</span>
+            </button>
           </div>
         </div>
 
@@ -413,7 +438,7 @@
         {{ mensaje }}
       </div>
 
-      <button type="submit" class="btn btn-primary btn-submit" [disabled]="guardando || !puedeCrearPersonal">
+      <button type="submit" class="btn btn-primary btn-submit" [disabled]="guardando || !puedeCrearPersonal || form.invalid">
         {{ guardando ? 'Guardando...' : 'Guardar cargue' }}
       </button>
     </div>
@@ -443,6 +468,12 @@
         <h3 *ngIf="modalActivo === 'registros'">Registros de personal</h3>
         <h3 *ngIf="modalActivo === 'editar-registro'">Editar registro</h3>
         <h3 *ngIf="modalActivo === 'detalle-registro'">Detalle del registro</h3>
+        <p class="modal-description" *ngIf="modalActivo === 'registros'">
+          Consulte, revise y gestione los registros de personal almacenados.
+        </p>
+        <p class="modal-description" *ngIf="modalActivo === 'detalle-registro'">
+          Información completa del personal registrado.
+        </p>
       </div>
 
       <button type="button" class="close-btn" (click)="cerrarModal()">×</button>
@@ -488,11 +519,6 @@
         <label class="field">
           <span>Grado estudio</span>
           <input type="text" formControlName="grado_estudio" />
-        </label>
-
-        <label class="field">
-          <span>Edad</span>
-          <input type="number" formControlName="edad" />
         </label>
 
         <div class="modal-error" *ngIf="errorModal">{{ errorModal }}</div>
@@ -580,18 +606,29 @@
 
       <div class="modal-error" *ngIf="!cargandoRegistros && errorModal">{{ errorModal }}</div>
 
+      <div class="records-overview" *ngIf="!cargandoRegistros && !errorModal">
+        <span class="section-kicker">Resumen</span>
+        <div class="records-overview-card">
+          <strong>{{ registrosPersonal.length }}</strong>
+          <span>Total registros</span>
+        </div>
+      </div>
+
       <div class="records-stack" *ngIf="!cargandoRegistros && !errorModal && registrosPersonal.length">
         <article class="record-summary-card" *ngFor="let item of registrosPersonal; trackBy: trackById">
           <div class="record-summary-head">
             <div>
-              <span class="section-kicker">Resumen del registro</span>
-              <h4>{{ item.apellidos_nombres }}</h4>
+              <span class="section-kicker">Registro de personal</span>
+              <h4>{{ item.abreviatura_grado || item.grado || 'Sin grado' }} · {{ item.apellidos_nombres || 'Sin nombre' }}</h4>
+              <p class="record-id">CC {{ item.cc || 'Sin dato' }}</p>
             </div>
             <div class="record-summary-actions">
-              <button type="button" class="table-action table-action-soft" (click)="abrirEditarRegistro(item)">
+              <button type="button" class="record-action btn-edit" (click)="abrirEditarRegistro(item)">
+                <span aria-hidden="true">✎</span>
                 Editar
               </button>
-              <button type="button" class="table-action" (click)="abrirDetalleRegistro(item)">
+              <button type="button" class="record-action btn-detail" (click)="abrirDetalleRegistro(item)">
+                <span aria-hidden="true">◉</span>
                 Ver detalle
               </button>
             </div>
@@ -659,7 +696,12 @@
         </article>
       </div>
 
-      <div class="table-shell" *ngIf="!cargandoRegistros && !errorModal">
+      <div class="records-empty" *ngIf="!cargandoRegistros && !errorModal && !registrosPersonal.length">
+        <strong>No hay registros de personal.</strong>
+        <p>Los nuevos registros aparecerán aquí una vez sean guardados.</p>
+      </div>
+
+      <div class="table-shell" *ngIf="false">
         <table>
           <thead>
             <tr>
@@ -677,7 +719,7 @@
               <td>{{ item.abreviatura_grado || item.grado }}</td>
               <td>{{ item.apellidos_nombres }}</td>
               <td>{{ item.cc }}</td>
-              <td>{{ item.unidad_usuario }}</td>
+              <td>{{ item.unidad_usuario || 'Sin dato' }}</td>
               <td>{{ item.fecha_creacion }}</td>
               <td>
                 <button type="button" class="table-action table-action-soft" (click)="abrirEditarRegistro(item)">
@@ -705,6 +747,16 @@
           <h4>{{ registroEditando?.apellidos_nombres || 'Registro seleccionado' }}</h4>
           <p>Actualice la información visible del registro sin salir del panel de consulta.</p>
         </div>
+
+        <label class="field">
+          <span>Grado</span>
+          <select formControlName="id_grado">
+            <option value="">Seleccione</option>
+            <option *ngFor="let grado of grados; trackBy: trackById" [value]="grado.id">
+              {{ grado.abreviatura || grado.nombre }} - {{ grado.nombre }}
+            </option>
+          </select>
+        </label>
 
         <label class="field field-span-2">
           <span>Apellidos y nombres</span>
@@ -766,6 +818,21 @@
         </label>
 
         <label class="field">
+          <span>Contacto de emergencia</span>
+          <input type="text" formControlName="contacto_emergencia" />
+        </label>
+
+        <label class="field">
+          <span>Teléfono emergencia</span>
+          <input type="text" formControlName="telefono_emergencia" inputmode="numeric" />
+        </label>
+
+        <label class="field">
+          <span>Parentesco</span>
+          <input type="text" formControlName="parentesco" />
+        </label>
+
+        <label class="field">
           <span>Estado civil</span>
           <select formControlName="estado_civil">
             <option value="">Seleccione</option>
@@ -789,6 +856,19 @@
         <label class="field">
           <span>Correo institucional</span>
           <input type="email" formControlName="correo_institucional" />
+        </label>
+
+        <label class="field">
+          <span>Actitud psicofísica</span>
+          <select formControlName="actitud_psicofisica">
+            <option value="">Seleccione</option>
+            <option *ngFor="let item of actitudOpciones; trackBy: trackByTexto" [value]="item">{{ item }}</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Porcentaje discapacidad</span>
+          <input type="number" formControlName="porcentaje_discapacidad" min="0" max="100" step="0.01" />
         </label>
 
         <label class="field">
@@ -819,12 +899,14 @@
 
         <div class="modal-actions sticky-actions">
           <button type="button" class="btn btn-ghost" (click)="volverARegistros()">Cancelar</button>
-          <button type="submit" class="btn btn-primary">Guardar</button>
+          <button type="submit" class="btn btn-primary" [disabled]="guardandoEdicion || editForm.invalid">
+            {{ guardandoEdicion ? 'Guardando...' : 'Guardar' }}
+          </button>
         </div>
       </form>
     </div>
 
-    <div class="modal-body" *ngIf="modalActivo === 'detalle-registro' && detalleVista as detalle">
+    <div class="modal-body detail-modal-body" *ngIf="modalActivo === 'detalle-registro' && detalleVista as detalle">
       <div class="state-banner loading" *ngIf="cargandoDetalleRegistro">
         Cargando detalle del registro...
       </div>
@@ -835,10 +917,12 @@
       </div>
 
       <div class="detail-actions">
-        <button type="button" class="btn btn-ghost" (click)="volverARegistros()">Volver al listado</button>
+        <button type="button" class="btn btn-ghost detail-back-btn" (click)="volverARegistros()">
+          <span aria-hidden="true">←</span> Volver al listado
+        </button>
       </div>
 
-      <div class="detail-hero">
+      <div class="detail-hero detail-profile-card">
         <div>
           <span class="section-kicker">Resumen del registro</span>
           <h4>{{ detalle.apellidos_nombres }}</h4>
@@ -866,7 +950,7 @@
       </div>
 
       <div class="detail-grid detail-grid-extended">
-        <article class="detail-card">
+        <article class="detail-card detail-section">
           <span class="section-kicker">Datos principales</span>
           <h4>{{ detalle.apellidos_nombres }}</h4>
           <div class="detail-list">
@@ -881,7 +965,7 @@
           </div>
         </article>
 
-        <article class="detail-card">
+        <article class="detail-card detail-section">
           <span class="section-kicker">Contacto y salud</span>
           <h4>Información complementaria</h4>
           <div class="detail-list">
@@ -900,7 +984,7 @@
           </div>
         </article>
 
-        <article class="detail-card">
+        <article class="detail-card detail-section">
           <span class="section-kicker">Novedad y unidad</span>
           <h4>Contexto del registro</h4>
           <div class="detail-list">
@@ -913,7 +997,7 @@
           </div>
         </article>
 
-        <article class="detail-card">
+        <article class="detail-card detail-section">
           <span class="section-kicker">Relaciones auxiliares</span>
           <h4>Resumen asociado</h4>
           <div class="detail-list">
@@ -924,7 +1008,7 @@
           </div>
         </article>
 
-        <article class="detail-card">
+        <article class="detail-card detail-section">
           <span class="section-kicker">Hijos</span>
           <h4>Información registrada</h4>
           <div class="detail-count-line">Cantidad registrada: {{ totalHijosDetalle }}</div>
@@ -937,7 +1021,7 @@
           </div>
         </article>
 
-        <article class="detail-card">
+        <article class="detail-card detail-section">
           <span class="section-kicker">Cursos</span>
           <h4>Información registrada</h4>
           <div class="detail-count-line">Cantidad registrada: {{ totalCursosDetalle }}</div>
@@ -951,7 +1035,7 @@
         </article>
       </div>
 
-      <article class="detail-card detail-medal-card">
+      <article class="detail-card detail-section detail-medal-card">
         <span class="section-kicker">Medallas</span>
         <h4>Información registrada</h4>
         <div class="empty-inline" *ngIf="!medallasDetalleRegistro.length">Sin medallas registradas.</div>
@@ -963,7 +1047,7 @@
         </div>
       </article>
 
-      <article class="detail-photo-section">
+      <article class="detail-photo-section detail-section">
         <div class="detail-photo-header">
           <div>
             <span class="section-kicker">Galería</span>

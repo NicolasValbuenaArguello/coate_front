@@ -1,17 +1,17 @@
 <div class="dp-page">
   <div class="dp-header">
     <div>
-      <h1 class="dp-title">&#128202; Dashboard Personal</h1>
-      <p class="dp-subtitle">Vista por categoria y grados en orden operativo, sin agregaciones</p>
+      <h1 class="dp-title">Dashboard Personal</h1>
+      <p class="dp-subtitle">Análisis integral de distribución, composición y características del personal registrado.</p>
     </div>
     <div class="dp-header-actions">
       <button class="dp-btn-excel" (click)="descargarExcel()"
               [disabled]="cargando || filas.length === 0"
               title="Descargar todos los datos en formato CSV (compatible con Excel)">
-        &#128196; Descargar Excel
+        <span aria-hidden="true">▣</span> Descargar Excel
       </button>
       <button class="dp-btn-refresh" (click)="cargarDatos()" [disabled]="cargando">
-        <span [class.spin]="cargando">&#8635;</span> Actualizar
+        <span [class.spin]="cargando" aria-hidden="true">↻</span> {{ cargando ? 'Actualizando...' : 'Actualizar' }}
       </button>
     </div>
   </div>
@@ -31,42 +31,109 @@
     <button class="dp-btn-refresh" (click)="cargarDatos()">Reintentar</button>
   </div>
 
-  <ng-container *ngIf="!cargando && !error && grados.length > 0">
+  <ng-container *ngIf="!cargando && !error && filas.length > 0">
     <div class="dp-kpi-row">
       <div class="dp-kpi-card dp-kpi-static">
-        <div class="dp-kpi-icon">&#128450;</div>
+        <div class="dp-kpi-icon" aria-hidden="true">◉</div>
         <div class="dp-kpi-data">
-          <span class="dp-kpi-val">{{ categoriasCount }}</span>
-          <span class="dp-kpi-label">Categorias</span>
+          <span class="dp-kpi-overline">Análisis actual</span>
+          <span class="dp-kpi-val">{{ totalRegistrosDisponible ?? '—' }}</span>
+          <span class="dp-kpi-label">Total registros</span>
         </div>
       </div>
       <div class="dp-kpi-card dp-kpi-static">
-        <div class="dp-kpi-icon">&#9876;</div>
+        <div class="dp-kpi-icon" aria-hidden="true">◫</div>
         <div class="dp-kpi-data">
+          <span class="dp-kpi-overline">Variables analizadas</span>
+          <span class="dp-kpi-val">{{ categoriasCount }}</span>
+          <span class="dp-kpi-label">Categorías</span>
+        </div>
+      </div>
+      <div class="dp-kpi-card dp-kpi-static">
+        <div class="dp-kpi-icon" aria-hidden="true">◇</div>
+        <div class="dp-kpi-data">
+          <span class="dp-kpi-overline">Catálogo operativo</span>
           <span class="dp-kpi-val">{{ gradosCount }}</span>
           <span class="dp-kpi-label">Grados</span>
         </div>
       </div>
-      <div class="dp-kpi-card dp-kpi-static" *ngIf="filaActiva">
-        <div class="dp-kpi-icon">&#11088;</div>
+      <div class="dp-kpi-card dp-kpi-featured" *ngIf="filaActiva">
+        <div class="dp-kpi-icon" aria-hidden="true">✦</div>
         <div class="dp-kpi-data">
-          <span class="dp-kpi-val">{{ maxValorActual | number }}</span>
-          <span class="dp-kpi-label">Pico en {{ filaActiva.categoria }}</span>
+          <span class="dp-kpi-overline">Mayor concentración</span>
+          <span class="dp-kpi-featured-value">{{ filaActiva.categoria }}</span>
+          <span class="dp-kpi-label">{{ maxValorActual | number }} registros en la selección</span>
         </div>
       </div>
     </div>
 
-    <div class="dp-filtro">
-      <span>Filtrar por grado:</span>
-      <button
-        class="dp-chip"
-        *ngFor="let grado of grados"
-        [class.dp-chip-active]="gradoSeleccionado === grado"
-        (click)="seleccionarGrado(grado)">
-        {{ grado }}
-      </button>
-      <span class="dp-help">Tip: haz clic en una fila para ver su detalle</span>
+    <div class="dp-filters-card">
+      <div class="dp-filters-heading">
+        <div>
+          <span class="dp-section-kicker">Exploración</span>
+          <h2>Filtros de análisis</h2>
+        </div>
+        <button class="dp-clear" (click)="limpiarFiltros()">Limpiar filtros</button>
+      </div>
+      <div class="dp-filters-grid">
+        <label class="dp-filter-field">
+          <span>Grado</span>
+          <select [(ngModel)]="gradoSeleccionado">
+            <option value="">Todos los grados</option>
+            <option *ngFor="let grado of grados" [value]="grado">{{ grado }}</option>
+          </select>
+        </label>
+        <label class="dp-filter-field">
+          <span>Categoría</span>
+          <select [(ngModel)]="categoriaFiltro">
+            <option value="">Todas las categorías</option>
+            <option *ngFor="let categoria of categoriasDisponibles" [value]="categoria">{{ categoria }}</option>
+          </select>
+        </label>
+        <label class="dp-filter-field dp-filter-search">
+          <span>Buscar categoría</span>
+          <input type="search" [(ngModel)]="buscarTexto" placeholder="Buscar categoría..." />
+        </label>
+      </div>
+      <span class="dp-help">Haz clic en una fila o barra para ver su detalle.</span>
     </div>
+
+    <div class="dp-analytics-grid">
+      <section class="dp-card dp-analytics-card">
+        <div class="dp-card-header">
+          <div><span class="dp-section-kicker">Comparativo</span><h3 class="dp-card-title">Distribución general</h3></div>
+          <span class="dp-card-meta">{{ resumenCategorias.length }} categorías</span>
+        </div>
+        <div class="dp-card-body dp-chart-body" *ngIf="resumenCategorias.length; else noAnalyticsData">
+          <button class="dp-chart-row" *ngFor="let resumen of resumenCategorias"
+                  [class.dp-chart-row-active]="resumen.fila.categoria === categoriaSeleccionada"
+                  (click)="seleccionarCategoria(resumen.fila.categoria)">
+            <span class="dp-chart-label" [title]="resumen.fila.categoria">{{ resumen.fila.categoria }}</span>
+            <span class="dp-chart-track"><span class="dp-chart-fill" [style.width.%]="resumen.ancho"></span></span>
+            <strong>{{ resumen.total | number }}</strong>
+          </button>
+        </div>
+      </section>
+      <section class="dp-card dp-analytics-card">
+        <div class="dp-card-header">
+          <div><span class="dp-section-kicker">Composición</span><h3 class="dp-card-title">Distribución por grado</h3></div>
+          <span class="dp-card-meta" *ngIf="filaActiva">{{ filaActiva.categoria }}</span>
+        </div>
+        <div class="dp-card-body dp-chart-body" *ngIf="filaActiva as composicion; else noAnalyticsData">
+          <button class="dp-chart-row" *ngFor="let valor of composicion.valores; let i = index; trackBy: trackByValor"
+                  [class.dp-chart-row-muted]="gradoSeleccionado && gradoSeleccionado !== valor.grado"
+                  (click)="seleccionarGrado(valor.grado)">
+            <span class="dp-chart-label">{{ valor.grado }}</span>
+            <span class="dp-chart-track"><span class="dp-chart-fill" [style.width.%]="valor.ancho" [style.background]="getColor(i)"></span></span>
+            <strong>{{ valor.valor | number }}</strong>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <ng-template #noAnalyticsData>
+      <div class="dp-no-data">No hay información disponible para los filtros seleccionados.</div>
+    </ng-template>
 
     <div class="dp-layout">
       <div class="dp-card dp-table-card">
@@ -84,7 +151,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let fila of filas; let filaIndex = index; trackBy: trackByFila"
+              <tr *ngFor="let fila of filasFiltradas; let filaIndex = index; trackBy: trackByFila"
                   [class.dp-row-active]="fila.categoria === categoriaSeleccionada"
                   (click)="seleccionarCategoria(fila.categoria)">
                 <td class="dp-index-col">{{ filaIndex + 1 }}</td>
@@ -143,8 +210,8 @@
     </div>
   </ng-container>
 
-  <div class="dp-empty" *ngIf="!cargando && !error && grados.length === 0">
-    <p>No hay datos disponibles en el formato esperado del backend.</p>
+  <div class="dp-empty" *ngIf="!cargando && !error && filas.length === 0">
+    <p>No hay información disponible para los filtros seleccionados.</p>
   </div>
 
   <!-- ╔═══════════════════════════════╗ -->

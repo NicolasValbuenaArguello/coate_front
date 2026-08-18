@@ -149,20 +149,24 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
 
   onDragOver(event: DragEvent): void {
     event.preventDefault();
+    event.stopPropagation();
   }
 
   onDragEnter(event: DragEvent, modulo: ModuloSoporte): void {
     event.preventDefault();
+    event.stopPropagation();
     modulo.enArrastre = true;
   }
 
   onDragLeave(event: DragEvent, modulo: ModuloSoporte): void {
     event.preventDefault();
+    event.stopPropagation();
     modulo.enArrastre = false;
   }
 
   onDrop(event: DragEvent, modulo: ModuloSoporte): void {
     event.preventDefault();
+    event.stopPropagation();
     modulo.enArrastre = false;
 
     const archivo = event.dataTransfer?.files?.[0] ?? null;

@@ -3,9 +3,24 @@ import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } 
 import { CommonModule } from '@angular/common';
 import { catchError, forkJoin, of } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Router } from '@angular/router';
 
 import { UsuariosService } from '../../../services/usuarios.service';
 import { environment } from '../../../../environments/environment';
+
+interface FotoPersonal {
+  id?: number;
+  id_foto?: number;
+  ruta_foto?: string | null;
+  foto_path?: string | null;
+  foto?: string | null;
+  url?: string | null;
+  fecha_subida?: string | null;
+}
+
+interface FotoPersonalVista extends FotoPersonal {
+  urlResuelta: string;
+}
 
 @Component({
   selector: 'app-crear-usuario',
@@ -19,6 +34,8 @@ export class CrearUsuarioComponent implements OnInit {
   @Input() usuario: any = null;
   @Output() cerrar = new EventEmitter();
   @Output() actualizado = new EventEmitter();
+
+  personaConfirmada = false;
 
   form!: FormGroup;
 
@@ -43,25 +60,36 @@ export class CrearUsuarioComponent implements OnInit {
   guardadoError = '';
   gruposPermisosExpandidos: Record<string, boolean> = {};
 
-  preview: any = null;
-  fotoSeleccionada: any = null;
+  preview: string | null = null;
+  fotosPersonal: FotoPersonal[] = [];
+  fotosPersonalVista: FotoPersonalVista[] = [];
+  // Compatibilidad con métodos legacy no utilizados por la plantilla.
+  fotoSeleccionada: File | null = null;
+  fotoPrincipalUrl: string | null = null;
+  fotoSeleccionadaIndex = 0;
+  cargandoFotosPersonal = false;
+  private seleccionPersonalVersion = 0;
 
   servidorArchivos = environment.api.filesBaseUrl;
 
   constructor(
     private fb: FormBuilder,
-    private usuariosService: UsuariosService
+    private usuariosService: UsuariosService,
+    private router: Router
   ) {}
 
   ngOnInit() {
+    this.personaConfirmada = !!this.usuario;
 
     this.form = this.fb.group({
       cc: [''],
       personal_cc: [''],
+      id_personal_novedad: [''],
       nombre_completo: ['', [Validators.required]],
       correo: ['', [Validators.required, Validators.email]],
       usuario: ['', [Validators.required]],
-      password: [''],
+      password: ['', [Validators.minLength(8)]],
+      confirmar_password: [''],
       grado_id: ['', [Validators.required]],
       nivel_unidad: ['', [Validators.required]],
       unidad: ['', [Validators.required]],
@@ -71,6 +99,15 @@ export class CrearUsuarioComponent implements OnInit {
 
     this.sincronizarControlesAutofill();
     this.cargarDatos();
+  }
+
+  confirmarPersonaRegistrada(): void {
+    this.personaConfirmada = true;
+    this.sincronizarControlesAutofill();
+  }
+
+  irAPersonal(): void {
+    this.router.navigate(['/personal/cargue']);
   }
 
   /* =====================================================
@@ -117,6 +154,7 @@ export class CrearUsuarioComponent implements OnInit {
 
           this.form.patchValue({
             cc: this.usuario.cc || '',
+            id_personal_novedad: this.usuario.id_personal_novedad || '',
             nombre_completo: this.usuario.nombre,
             correo: this.usuario.correo,
             usuario: this.usuario.usuario,
@@ -127,7 +165,20 @@ export class CrearUsuarioComponent implements OnInit {
             activo: this.usuario.activo ?? true
           });
 
-          this.preview = this.usuario.foto || this.usuario.foto_path || null;
+          this.preview = this.obtenerFotoPersonal(this.usuario);
+          const idPersonalEdicion = Number(this.usuario.id_personal_novedad || 0);
+          if (idPersonalEdicion) {
+            this.cargandoFotosPersonal = true;
+            this.usuariosService.getPersonalDetalle(idPersonalEdicion).subscribe({
+              next: (detalle: any) => {
+                this.cargarFotosDesdeDetalle(detalle);
+                this.cargandoFotosPersonal = false;
+              },
+              error: () => {
+                this.cargandoFotosPersonal = false;
+              }
+            });
+          }
 
         }
 
@@ -163,41 +214,61 @@ export class CrearUsuarioComponent implements OnInit {
      FOTO USUARIO
   ===================================================== */
 
-  onFileSelected(event: any) {
-
-    const file = event.target.files[0];
+  onFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
 
     if (file) {
+      this.procesarFoto(file);
+    }
 
-      this.fotoSeleccionada = file;
+    // Permite volver a seleccionar el mismo archivo después de procesarlo.
+    input.value = '';
+  }
 
-      const reader = new FileReader();
+  private procesarFoto(file: File): void {
+    if (!file.type.startsWith('image/')) {
+      return;
+    }
 
-      reader.onload = (e: any) => {
-        this.preview = e.target.result;
-      };
+    this.fotoSeleccionada = file;
+    const reader = new FileReader();
+    reader.onload = () => {
+      this.preview = typeof reader.result === 'string' ? reader.result : null;
+    };
+    reader.onerror = () => {
+      this.fotoSeleccionada = null;
+      this.preview = null;
+    };
+    reader.readAsDataURL(file);
+  }
 
-      reader.readAsDataURL(file);
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const file = event.dataTransfer?.files?.[0] ?? null;
+    if (file) {
+      this.procesarFoto(file);
     }
 
   }
 
-  onDrop(event: any) {
-
+  onDragOver(event: DragEvent): void {
     event.preventDefault();
-
-    const file = event.dataTransfer.files[0];
-
-    this.onFileSelected({ target: { files: [file] } });
-
-  }
-
-  onDragOver(event: any) {
-    event.preventDefault();
+    event.stopPropagation();
   }
 
   onPersonalSeleccionado(): void {
-    const cc = this.form.value.personal_cc;
+    const personalId = Number(this.form.value.personal_cc || 0);
+    const persona = this.personalRegistros.find((item) => Number(item.id) === personalId);
+    const cc = persona?.cc;
+    const version = ++this.seleccionPersonalVersion;
+    this.preview = null;
+    this.fotosPersonal = [];
+    this.fotosPersonalVista = [];
+    this.fotoPrincipalUrl = null;
+    this.fotoSeleccionadaIndex = 0;
 
     if (!cc) {
       this.autofillError = '';
@@ -209,9 +280,6 @@ export class CrearUsuarioComponent implements OnInit {
         nivel_unidad: '',
         unidad: ''
       });
-      if (!this.fotoSeleccionada) {
-        this.preview = null;
-      }
       this.sincronizarControlesAutofill();
       return;
     }
@@ -221,9 +289,12 @@ export class CrearUsuarioComponent implements OnInit {
 
     this.usuariosService.getAutofillUsuario(cc).subscribe({
       next: (data: any) => {
-        this.cargandoAutofill = false;
+        if (version !== this.seleccionPersonalVersion) {
+          return;
+        }
         this.form.patchValue({
           cc: String(data.cc ?? ''),
+          id_personal_novedad: String(data.id_personal_novedad ?? ''),
           nombre_completo: data.nombre_completo ?? '',
           correo: data.correo ?? '',
           grado_id: data.grado_id ?? '',
@@ -231,13 +302,35 @@ export class CrearUsuarioComponent implements OnInit {
           unidad: data.unidad_usuario ?? ''
         });
 
-        if (!this.fotoSeleccionada) {
-          this.preview = data.foto || data.foto_path || null;
+        const idPersonal = personalId || Number(data.id_personal_novedad || 0);
+        if (idPersonal) {
+          this.cargandoFotosPersonal = true;
+          this.usuariosService.getPersonalDetalle(idPersonal).subscribe({
+            next: (detalle: any) => {
+              if (version === this.seleccionPersonalVersion) {
+                this.cargarFotosDesdeDetalle(detalle);
+                this.cargandoAutofill = false;
+                this.cargandoFotosPersonal = false;
+              }
+            },
+            error: () => {
+              if (version === this.seleccionPersonalVersion) {
+                this.cargandoAutofill = false;
+                this.cargandoFotosPersonal = false;
+              }
+            }
+          });
+        } else {
+          this.cargandoAutofill = false;
+          this.cargandoFotosPersonal = false;
         }
 
         this.sincronizarControlesAutofill();
       },
       error: () => {
+        if (version !== this.seleccionPersonalVersion) {
+          return;
+        }
         this.cargandoAutofill = false;
         this.autofillError = 'No se pudo autollenar la información del personal seleccionado.';
         this.sincronizarControlesAutofill();
@@ -252,9 +345,28 @@ export class CrearUsuarioComponent implements OnInit {
   guardar() {
     this.guardadoError = '';
 
-    if (this.form.invalid || (!this.usuario && !String(this.form.get('password')?.value || '').trim())) {
+    const password = String(this.form.get('password')?.value || '').trim();
+    const confirmarPassword = String(this.form.get('confirmar_password')?.value || '').trim();
+
+    if (!this.usuario && !this.personaConfirmada) {
+      this.guardadoError = 'Confirme primero que la persona está registrada en Personal.';
+      return;
+    }
+
+    if (!this.usuario && !String(this.form.get('cc')?.value || '').trim()) {
+      this.guardadoError = 'Seleccione una persona registrada antes de crear el usuario.';
+      return;
+    }
+
+    if (password !== confirmarPassword) {
+      this.guardadoError = 'La contraseña y su confirmación no coinciden.';
+      this.form.get('confirmar_password')?.setErrors({ mismatch: true });
+      return;
+    }
+
+    if (this.form.invalid || (!this.usuario && !password)) {
       this.form.markAllAsTouched();
-      if (!this.usuario && !String(this.form.get('password')?.value || '').trim()) {
+      if (!this.usuario && !password) {
         this.form.get('password')?.setErrors({ required: true });
       }
       return;
@@ -267,7 +379,6 @@ export class CrearUsuarioComponent implements OnInit {
     const nombreCompleto = String(raw.nombre_completo || '').trim();
     const correo = String(raw.correo || '').trim();
     const usuario = String(raw.usuario || '').trim();
-    const password = String(raw.password || '').trim();
     const gradoId = String(raw.grado_id || '').trim();
     const nivelUnidad = String(raw.nivel_unidad || '').trim();
     const unidadUsuario = String(raw.unidad || '').trim();
@@ -276,6 +387,11 @@ export class CrearUsuarioComponent implements OnInit {
 
     if (cc) {
       formData.append("cc", cc);
+    }
+
+    const idPersonal = String(raw.id_personal_novedad || this.personalRegistros.find((item) => String(item.cc) === cc)?.id || '').trim();
+    if (idPersonal) {
+      formData.append('id_personal_novedad', String(idPersonal));
     }
 
     formData.append("nombre_completo", nombreCompleto);
@@ -295,10 +411,6 @@ export class CrearUsuarioComponent implements OnInit {
     formData.append("activo", String(activo));
 
     formData.append("permisos", JSON.stringify(this.paginas));
-
-    if (this.fotoSeleccionada) {
-      formData.append("foto", this.fotoSeleccionada);
-    }
 
     /* =========================
        EDITAR
@@ -337,6 +449,7 @@ export class CrearUsuarioComponent implements OnInit {
             this.guardando = false;
             alert("Usuario creado");
             this.actualizado.emit();
+            this.resetearCreacion();
           },
           error: (error: HttpErrorResponse) => {
             this.guardando = false;
@@ -352,59 +465,85 @@ export class CrearUsuarioComponent implements OnInit {
      FOTO
   ===================================================== */
 
-  obtenerFoto(ruta: string) {
+  obtenerFotoPersonal(personal: any): string | null {
+    const foto = Array.isArray(personal?.fotos) ? personal.fotos[0] : null;
+    return this.resolverUrlFoto(foto ?? personal);
+  }
 
-    if (!ruta) {
-      return "assets/user.png";
+  resolverUrlFoto(foto: FotoPersonal | any): string | null {
+    const ruta = foto?.url ?? foto?.foto ?? foto?.ruta_foto ?? foto?.foto_path ?? null;
+    if (!ruta) return null;
+
+    const normalizada = String(ruta).replace(/\\/g, '/').trim();
+    if (/^(https?:|data:)/i.test(normalizada)) return normalizada;
+
+    const hostArchivos = this.servidorArchivos.replace(/\/files\/?$/, '');
+    if (/^\/(files|files-matriz|files-documentos)\//i.test(normalizada)) {
+      return `${hostArchivos}${normalizada}`;
     }
 
-    const rutaNormalizada = String(ruta)
-      .replace(/\\/g, '/')
-      .trim();
+    let rutaLimpia = normalizada.replace(/^\/+/, '')
+      .replace(/^carpeta_matriz_documentos\//, '')
+      .replace(/^files-matriz\//, '')
+      .replace(/^files\//, '')
+      .replace(/^files-documentos\//, '')
+      .replace(/^uploads\//, '');
+    const esFotoPersonal = normalizada.includes('/fotos_personal/') || rutaLimpia.startsWith('fotos_personal/');
+    const base = esFotoPersonal ? `${hostArchivos}/files-matriz` : this.servidorArchivos;
+    const segmentos = rutaLimpia.split('/').filter(Boolean).map((segmento) => {
+      try { return encodeURIComponent(decodeURIComponent(segmento)); } catch { return encodeURIComponent(segmento); }
+    });
+    return segmentos.length ? `${base}/${segmentos.join('/')}` : null;
+  }
 
-    if (
-      rutaNormalizada.startsWith('http://') ||
-      rutaNormalizada.startsWith('https://') ||
-      rutaNormalizada.startsWith('data:')
-    ) {
-      return rutaNormalizada;
+  onFotoError(): void {
+    this.avanzarFotoPrincipal();
+  }
+
+  seleccionarFoto(foto: FotoPersonalVista, index: number): void {
+    this.fotoSeleccionadaIndex = index;
+    this.fotoPrincipalUrl = foto.urlResuelta;
+    this.preview = this.fotoPrincipalUrl;
+  }
+
+  onMiniaturaError(index: number): void {
+    this.fotosPersonalVista = this.fotosPersonalVista.filter((_, itemIndex) => itemIndex !== index);
+    if (!this.fotosPersonalVista.length) {
+      this.fotoPrincipalUrl = null;
+      this.preview = null;
+      this.fotoSeleccionadaIndex = 0;
+      return;
     }
+    this.fotoSeleccionadaIndex = Math.min(this.fotoSeleccionadaIndex, this.fotosPersonalVista.length - 1);
+  }
 
-    if (
-      rutaNormalizada.includes('/carpeta_matriz_documentos/fotos_personal/') ||
-      rutaNormalizada.startsWith('carpeta_matriz_documentos/fotos_personal/') ||
-      rutaNormalizada.includes('/fotos_personal/') ||
-      rutaNormalizada.startsWith('fotos_personal/')
-    ) {
-      const rutaMatriz = rutaNormalizada
-        .replace(/^.*carpeta_matriz_documentos\//, '')
-        .replace(/^\/?carpeta_matriz_documentos\//, '')
-        .replace(/^\/+/, '');
+  private cargarFotosDesdeDetalle(detalle: any): void {
+    this.fotosPersonal = Array.isArray(detalle?.fotos) ? detalle.fotos : [];
+    this.fotosPersonalVista = this.fotosPersonal
+      .map((foto) => ({ ...foto, urlResuelta: this.resolverUrlFoto(foto) }))
+      .filter((foto): foto is FotoPersonalVista => !!foto.urlResuelta);
+    this.fotoSeleccionadaIndex = 0;
+    this.fotoPrincipalUrl = this.fotosPersonalVista[0]?.urlResuelta ?? null;
+    this.preview = this.fotoPrincipalUrl;
+  }
 
-      return `${this.servidorArchivos.replace('/files', '/files-matriz')}/${rutaMatriz
-        .split('/')
-        .map((segmento) => {
-          if (!segmento) {
-            return segmento;
-          }
-
-          try {
-            return encodeURIComponent(decodeURIComponent(segmento));
-          } catch {
-            return encodeURIComponent(segmento);
-          }
-        })
-        .join('/')}`;
+  private avanzarFotoPrincipal(): void {
+    if (this.fotoSeleccionadaIndex + 1 < this.fotosPersonalVista.length) {
+      this.fotoSeleccionadaIndex += 1;
+      this.fotoPrincipalUrl = this.fotosPersonalVista[this.fotoSeleccionadaIndex].urlResuelta;
+      this.preview = this.fotoPrincipalUrl;
+      return;
     }
-
-    const rutaLimpia = rutaNormalizada.replace("uploads/", "");
-
-    return `${this.servidorArchivos}/${rutaLimpia}`;
-
+    this.fotoPrincipalUrl = null;
+    this.preview = null;
   }
 
   trackById(_: number, item: { id: number }) {
     return item.id;
+  }
+
+  trackByFoto(index: number, foto: FotoPersonalVista): number | string {
+    return foto.id ?? foto.id_foto ?? index;
   }
 
   get esEdicion(): boolean {
@@ -483,7 +622,9 @@ export class CrearUsuarioComponent implements OnInit {
   }
 
   private sincronizarControlesAutofill(): void {
-    const bloquear = !this.usuario && !!String(this.form?.get('cc')?.value || '').trim();
+    const personaSeleccionada = !!String(this.form?.get('cc')?.value || '').trim();
+    const bloquearDatos = true;
+    const bloquearCuenta = !this.usuario && !personaSeleccionada;
     const controles = ['grado_id', 'nivel_unidad', 'unidad'];
 
     controles.forEach((nombre) => {
@@ -492,12 +633,47 @@ export class CrearUsuarioComponent implements OnInit {
         return;
       }
 
-      if (bloquear) {
+      if (bloquearDatos) {
         control.disable({ emitEvent: false });
       } else {
         control.enable({ emitEvent: false });
       }
     });
+
+    ['usuario', 'password', 'confirmar_password', 'rol_id'].forEach((nombre) => {
+      const control = this.form.get(nombre);
+      if (control) {
+        bloquearCuenta
+          ? control.disable({ emitEvent: false })
+          : control.enable({ emitEvent: false });
+      }
+    });
+  }
+
+  private resetearCreacion(): void {
+    this.form.reset({
+      cc: '',
+      personal_cc: '',
+      id_personal_novedad: '',
+      nombre_completo: '',
+      correo: '',
+      usuario: '',
+      password: '',
+      confirmar_password: '',
+      grado_id: '',
+      nivel_unidad: '',
+      unidad: '',
+      rol_id: '',
+      activo: true
+    });
+    this.personaConfirmada = false;
+    this.preview = null;
+    this.fotoSeleccionada = null;
+    this.fotosPersonal = [];
+    this.fotosPersonalVista = [];
+    this.fotoPrincipalUrl = null;
+    this.fotoSeleccionadaIndex = 0;
+    this.sincronizarControlesAutofill();
   }
 
   private formatearSegmento(valor: string): string {

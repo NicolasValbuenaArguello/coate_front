@@ -15,11 +15,13 @@ export class PermisoService {
 
   }
 
-tienePermiso(ruta:string){
+  esAdmin(): boolean {
+    return this.authService.esAdmin();
+  }
 
-  const rol = this.authService.getRol();
+  tienePermiso(ruta:string){
 
-  if(rol === "SUPER"){
+  if(this.esAdmin() || this.authService.getRol() === "SUPER"){
     return true;
   }
 
@@ -27,11 +29,9 @@ tienePermiso(ruta:string){
   return p?.tiene_permiso ?? p?.permiso ?? p?.ver ?? false;
 
 }
-puedeCrear(ruta:string){
+  puedeCrear(ruta:string){
 
-  const rol = this.authService.getRol();
-
-  if(rol === "SUPER"){
+  if(this.esAdmin() || this.authService.getRol() === "SUPER"){
     return true;
   }
 
@@ -41,11 +41,9 @@ puedeCrear(ruta:string){
 
 }
 
-puedeVer(ruta:string){
+  puedeVer(ruta:string){
 
-  const rol = this.authService.getRol();
-
-  if(rol === "SUPER"){
+  if(this.esAdmin() || this.authService.getRol() === "SUPER"){
     return true;
   }
 
@@ -55,11 +53,9 @@ puedeVer(ruta:string){
 
 }
 
-puedeEditar(ruta:string){
+  puedeEditar(ruta:string){
 
-  const rol = this.authService.getRol();
-
-  if(rol === "SUPER"){
+  if(this.esAdmin() || this.authService.getRol() === "SUPER"){
     return true;
   }
 
@@ -69,11 +65,9 @@ puedeEditar(ruta:string){
 
 }
 
-puedeEliminar(ruta:string){
+  puedeEliminar(ruta:string){
 
-  const rol = this.authService.getRol();
-
-  if(rol === "SUPER"){
+  if(this.esAdmin() || this.authService.getRol() === "SUPER"){
     return true;
   }
 

@@ -22,19 +22,34 @@ export interface CursoCombate {
   id: number;
   nombre: string;
   descripcion?: string;
+  fecha_inicio?: string | null;
+  fecha_fin?: string | null;
 }
 
 export interface HijoPayload {
   nombre_completo: string;
   fecha_nacimiento: string;
   grado_estudio?: string;
+}
+
+export interface HijoDetalle extends HijoPayload {
+  id?: number;
   edad?: number;
+  creado_en?: string;
 }
 
 export interface MedallaPayload {
   nombre: string;
   fecha_adquisicion?: string;
   descripcion?: string;
+}
+
+export interface CursoPersonalPayload {
+  id: number;
+  nombre?: string;
+  descripcion?: string;
+  fecha_inicio?: string | null;
+  fecha_fin?: string | null;
 }
 
 export interface PersonalCursoDetalle {
@@ -68,10 +83,10 @@ export interface PersonalNovedadPayload {
   correo_personal: string;
   correo_institucional: string;
   actitud_psicofisica: string;
-  porcentaje_discapacidad: number;
-  usuario_ingreso: string;
-  nivel_unidad: string;
-  unidad_usuario: string;
+  porcentaje_discapacidad: number | null;
+  usuario_ingreso?: string | null;
+  nivel_unidad?: string | null;
+  unidad_usuario?: string | null;
 }
 
 export interface PersonalNovedadResumen {
@@ -80,7 +95,7 @@ export interface PersonalNovedadResumen {
   grado: string;
   abreviatura_grado?: string;
   apellidos_nombres: string;
-  cc: number;
+  cc: string;
   relacion_mando?: string;
   ciclo?: string;
   actividad?: string;
@@ -92,8 +107,8 @@ export interface PersonalNovedadResumen {
   contacto_emergencia?: string;
   telefono_emergencia?: string;
   parentesco?: string;
-  nivel_unidad: string;
-  unidad_usuario: string;
+  nivel_unidad: string | null;
+  unidad_usuario: string | null;
   fecha_inicio_novedad?: string;
   fecha_termino_novedad?: string;
   estado_civil?: string;
@@ -101,7 +116,7 @@ export interface PersonalNovedadResumen {
   correo_personal?: string;
   correo_institucional?: string;
   actitud_psicofisica?: string;
-  porcentaje_discapacidad?: number;
+  porcentaje_discapacidad?: number | null;
   usuario_ingreso?: string;
   fecha_creacion: string;
   total_hijos?: number;
@@ -120,6 +135,13 @@ export interface FotoPersonalCarrusel {
   unidad_usuario: string | null;
 }
 
+export interface FotoPersonalDetalle {
+  id_foto: number;
+  foto: string | null;
+  foto_path: string | null;
+  fecha_subida: string | null;
+}
+
 export interface PersonalNovedadDetalle extends PersonalNovedadResumen {
   sexo?: string;
   telefono?: string;
@@ -132,11 +154,12 @@ export interface PersonalNovedadDetalle extends PersonalNovedadResumen {
   correo_personal?: string;
   correo_institucional?: string;
   actitud_psicofisica?: string;
-  porcentaje_discapacidad?: number;
+  porcentaje_discapacidad?: number | null;
   usuario_ingreso?: string;
-  hijos?: HijoPayload[];
+  hijos?: HijoDetalle[];
   cursos?: PersonalCursoDetalle[];
   medallas?: MedallaPayload[];
+  fotos?: FotoPersonalDetalle[];
 }
 
 @Injectable({
@@ -202,7 +225,7 @@ export class PersonalNovedadesService {
 
   crearPersonalNovedad(
     payload: PersonalNovedadPayload,
-    cursosRelacionados: CursoCombate[],
+    cursosRelacionados: CursoPersonalPayload[],
     hijosRelacionados: HijoPayload[],
     medallasRelacionadas: MedallaPayload[],
     fotos: File[]
@@ -218,18 +241,28 @@ export class PersonalNovedadesService {
     return this.http.post(this.personalNovedadesEndpoint, formData);
   }
 
+  actualizarPersonalNovedad(
+    id: number,
+    payload: Partial<PersonalNovedadPayload>,
+    cursosRelacionados?: CursoPersonalPayload[],
+    hijosRelacionados?: HijoPayload[],
+    medallasRelacionadas?: MedallaPayload[],
+    fotos: File[] = []
+  ): Observable<any> {
+    const formData = this.buildScalarPersonalFormData(payload, cursosRelacionados, hijosRelacionados, medallasRelacionadas, fotos);
+    return this.http.put(`${this.personalNovedadesEndpoint}/${id}`, formData);
+  }
+
   private buildPersonalNovedadFormData(
     payload: PersonalNovedadPayload,
-    cursosRelacionados: CursoCombate[],
+    cursosRelacionados: CursoPersonalPayload[],
     hijosRelacionados: HijoPayload[],
     medallasRelacionadas: MedallaPayload[],
     fotos: File[]
   ): FormData {
     const formData = new FormData();
 
-    Object.entries(payload).forEach(([key, value]) => {
-      formData.append(key, value === null || value === undefined ? '' : String(value));
-    });
+    this.appendScalarFields(formData, payload);
 
     formData.append('cursos_json', JSON.stringify(cursosRelacionados));
     formData.append('hijos_json', JSON.stringify(hijosRelacionados));
@@ -240,5 +273,71 @@ export class PersonalNovedadesService {
     });
 
     return formData;
+  }
+
+  private buildScalarPersonalFormData(
+    payload: Partial<PersonalNovedadPayload>,
+    cursosRelacionados?: CursoPersonalPayload[],
+    hijosRelacionados?: HijoPayload[],
+    medallasRelacionadas?: MedallaPayload[],
+    fotos: File[] = []
+  ): FormData {
+    const formData = new FormData();
+    this.appendScalarFields(formData, payload, true);
+    if (cursosRelacionados) formData.append('cursos_json', JSON.stringify(cursosRelacionados));
+    if (hijosRelacionados) formData.append('hijos_json', JSON.stringify(hijosRelacionados));
+    if (medallasRelacionadas) formData.append('medallas_json', JSON.stringify(medallasRelacionadas));
+    fotos.forEach((foto) => formData.append('fotos', foto, foto.name));
+    return formData;
+  }
+
+  private appendScalarFields(
+    formData: FormData,
+    payload: Partial<PersonalNovedadPayload>,
+    onlyProvided = false
+  ): void {
+    const append = (name: keyof PersonalNovedadPayload): void => {
+      const value = payload[name];
+      if (onlyProvided && value === undefined) {
+        return;
+      }
+
+      const esContextoOpcional = name === 'nivel_unidad' || name === 'unidad_usuario';
+      if (esContextoOpcional && (value === null || value === undefined || value === '')) {
+        // El backend obtiene la identidad desde JWT y acepta contexto ausente.
+        // Nunca convertir null/undefined a texto dentro de FormData.
+        if (onlyProvided && value !== undefined) {
+          formData.append(name, '');
+        }
+        return;
+      }
+
+      formData.append(name, value === null || value === undefined ? '' : String(value));
+    };
+
+    append('id_grado');
+    append('apellidos_nombres');
+    append('cc');
+    append('relacion_mando');
+    append('ciclo');
+    append('actividad');
+    append('ubicacion');
+    append('cargo_especialidad');
+    append('sexo');
+    append('telefono');
+    append('rh');
+    append('contacto_emergencia');
+    append('telefono_emergencia');
+    append('parentesco');
+    append('fecha_inicio_novedad');
+    append('fecha_termino_novedad');
+    append('estado_civil');
+    append('escolaridad');
+    append('correo_personal');
+    append('correo_institucional');
+    append('actitud_psicofisica');
+    append('porcentaje_discapacidad');
+    append('nivel_unidad');
+    append('unidad_usuario');
   }
 }

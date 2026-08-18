@@ -3,11 +3,18 @@
     {{ catalogosError }}
   </div>
 
-  <div class="alerta-catalogos info" *ngIf="!usuario">
-    Seleccione una persona desde el cargue de personal para autollenar nombre, correo, grado, unidad y foto.
+  <div class="confirmacion-personal" *ngIf="!usuario && !personaConfirmada">
+    <span class="panel-kicker">Importante</span>
+    <h2>Antes de crear un usuario</h2>
+    <p>La persona debe estar registrada previamente en Personal. Sus datos de identificación, grado, correo, unidad y fotografía se obtendrán de ese registro.</p>
+    <strong>¿La persona ya fue registrada?</strong>
+    <div class="confirmacion-acciones">
+      <button type="button" class="btn-guardar" (click)="confirmarPersonaRegistrada()">Sí, continuar</button>
+      <button type="button" class="btn-cancelar" (click)="irAPersonal()">No, ir a Personal</button>
+    </div>
   </div>
 
-  <form [formGroup]="form" (ngSubmit)="guardar()">
+  <form [formGroup]="form" (ngSubmit)="guardar()" *ngIf="usuario || personaConfirmada">
     <div class="panel-header">
       <div class="panel-header-copy">
         <span class="panel-kicker">{{ esEdicion ? 'Edicion de usuario' : 'Nuevo usuario' }}</span>
@@ -30,17 +37,25 @@
 
     <div class="form-layout">
       <div class="foto-panel">
-        <div class="drop-zone" (drop)="onDrop($event)" (dragover)="onDragOver($event)">
-          <p>Arrastre una foto aqui</p>
-          <p>o</p>
-
-          <input type="file" (change)="onFileSelected($event)" hidden #fileInput />
-
-          <button type="button" (click)="fileInput.click()">Cargar foto</button>
+        <div class="foto-preview-container">
+        <span class="campo-ayuda">Fotografía administrada desde Personal</span>
+        <img *ngIf="preview; else sinFoto" [src]="preview" class="preview" (error)="onFotoError()" alt="Fotografía del personal" />
+        <ng-template #sinFoto><div class="sin-foto">Sin fotografía registrada</div></ng-template>
         </div>
-
-        <img *ngIf="preview" [src]="obtenerFoto(preview)" class="preview" />
       </div>
+
+        <span class="campo-ayuda" *ngIf="cargandoFotosPersonal">Cargando fotografÃ­as...</span>
+        <div class="galeria-fotos" *ngIf="!cargandoFotosPersonal && fotosPersonalVista.length > 1">
+          <button
+            type="button"
+            class="foto-miniatura"
+            *ngFor="let foto of fotosPersonalVista; let i = index; trackBy: trackByFoto"
+            [class.activa]="fotoSeleccionadaIndex === i"
+            (click)="seleccionarFoto(foto, i)"
+          >
+            <img [src]="foto.urlResuelta" alt="Fotografía registrada" (error)="onMiniaturaError(i)" />
+          </button>
+        </div>
 
       <div class="form-panel">
         <div class="alerta-catalogos info" *ngIf="esEdicion">
@@ -52,8 +67,8 @@
             <label>Seleccionar personal registrado</label>
             <select formControlName="personal_cc" (change)="onPersonalSeleccionado()">
               <option value="">Seleccione una persona</option>
-              <option *ngFor="let item of personalRegistros; trackBy: trackById" [value]="item.cc">
-                {{ item.apellidos_nombres }} - CC {{ item.cc }} - {{ item.unidad_usuario || 'Sin unidad' }}
+              <option *ngFor="let item of personalRegistros; trackBy: trackById" [value]="item.id">
+                {{ item.abreviatura_grado || item.grado || 'Sin grado' }} - {{ item.apellidos_nombres }} - CC {{ item.cc }}
               </option>
             </select>
           </div>
@@ -72,13 +87,13 @@
 
           <div class="campo">
             <label>Nombre completo</label>
-            <input type="text" formControlName="nombre_completo" [readonly]="!usuario && !!form.value.cc" />
+            <input type="text" formControlName="nombre_completo" readonly />
             <small class="campo-error" *ngIf="campoInvalido('nombre_completo')">El nombre completo es obligatorio.</small>
           </div>
 
           <div class="campo">
             <label>Correo</label>
-            <input type="email" formControlName="correo" [readonly]="!usuario && !!form.value.cc" />
+            <input type="email" formControlName="correo" readonly />
             <small class="campo-error" *ngIf="campoInvalido('correo')">Ingrese un correo valido.</small>
           </div>
 
@@ -93,6 +108,12 @@
             <input type="password" formControlName="password" [placeholder]="esEdicion ? 'Deje vacio para conservar la actual' : ''" />
             <small class="campo-ayuda" *ngIf="esEdicion">Solo se actualiza si escribe una nueva clave.</small>
             <small class="campo-error" *ngIf="campoInvalido('password')">La password es obligatoria al crear.</small>
+          </div>
+
+          <div class="campo">
+            <label>Confirmar password</label>
+            <input type="password" formControlName="confirmar_password" />
+            <small class="campo-error" *ngIf="form.get('confirmar_password')?.hasError('mismatch')">Las passwords no coinciden.</small>
           </div>
 
           <div class="campo">
@@ -123,7 +144,7 @@
               type="text"
               formControlName="unidad"
               placeholder="Ingrese la unidad"
-              [readonly]="!usuario && !!form.value.cc"
+              readonly
             />
             <small class="campo-error" *ngIf="campoInvalido('unidad')">La unidad es obligatoria.</small>
           </div>

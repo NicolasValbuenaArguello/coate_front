@@ -132,16 +132,19 @@ export class TablaTrlProyectoComponent implements OnInit, OnDestroy {
 
   onDragOverDocumento(event: DragEvent, fila: TrlChecklistRow): void {
     event.preventDefault();
+    event.stopPropagation();
     fila.enArrastre = true;
   }
 
   onDragLeaveDocumento(event: DragEvent, fila: TrlChecklistRow): void {
     event.preventDefault();
+    event.stopPropagation();
     fila.enArrastre = false;
   }
 
   onDropDocumento(event: DragEvent, fila: TrlChecklistRow): void {
     event.preventDefault();
+    event.stopPropagation();
     fila.enArrastre = false;
 
     const files = Array.from(event.dataTransfer?.files ?? []);

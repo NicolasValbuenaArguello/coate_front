@@ -217,7 +217,7 @@ export class SidebarComponent implements OnInit {
   }
 
   hasMenuAccess(item: MenuItem): boolean {
-    if (this.rolUsuario === 'SUPER') {
+    if (this.permisoService.esAdmin() || this.rolUsuario === 'SUPER') {
       return true;
     }
 
@@ -254,8 +254,7 @@ export class SidebarComponent implements OnInit {
   }
 
   logout() {
-    localStorage.clear();
-    sessionStorage.clear();
+    this.authService.logout();
     this.router.navigate(['']);
   }
 }

@@ -87,6 +87,11 @@ export class UsuariosComponent implements OnInit {
     return `${this.servidorArchivos}/${rutaLimpia}`;
   }
 
+  onFotoError(usuario: any): void {
+    usuario.foto = null;
+    usuario.foto_path = null;
+  }
+
   /* =========================
      PERMISOS
   ========================= */

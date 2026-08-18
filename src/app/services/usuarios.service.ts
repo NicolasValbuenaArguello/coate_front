@@ -65,6 +65,10 @@ export class UsuariosService {
     return this.http.get<any[]>(`${this.personalApi}/personal/registros`);
   }
 
+  getPersonalDetalle(id: number | string): Observable<any> {
+    return this.http.get<any>(`${this.personalApi}/personal/registros/${id}`);
+  }
+
   getAutofillUsuario(cc: number | string): Observable<any> {
     return this.http.get<any>(`${this.api}/usuarios/autofill/${cc}`);
   }

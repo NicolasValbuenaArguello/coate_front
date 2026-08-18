@@ -29,8 +29,8 @@ export class AuthService {
     return this.http.post<any>(this.apiUrl, formData).pipe(
 
       map((resp) => {
-        if (!resp?.access_token) {
-          throw new Error('La respuesta de autenticacion no contiene token.');
+        if (typeof resp?.access_token !== 'string' || !resp.access_token.trim()) {
+          throw new Error('La respuesta del backend no contiene un token válido.');
         }
         return resp;
       }),
@@ -69,7 +69,23 @@ export class AuthService {
 
 
   getToken(): string | null {
-    return this.obtenerStorageConSesion().getItem(this.tokenKey);
+    const token = this.obtenerStorageConSesion().getItem(this.tokenKey);
+    return token?.trim() || null;
+  }
+
+  isTokenValid(): boolean {
+    const token = this.getToken();
+    if (!token) return false;
+    const partes = token.split('.');
+    if (partes.length !== 3) return true;
+    try {
+      const base64 = partes[1].replace(/-/g, '+').replace(/_/g, '/');
+      const payload = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')));
+      return payload.exp === undefined ||
+        (typeof payload.exp === 'number' && Number.isFinite(payload.exp) && Date.now() < payload.exp * 1000);
+    } catch {
+      return false;
+    }
   }
 
 
@@ -100,7 +116,13 @@ export class AuthService {
 
   getRol(): string | null {
     const rol = this.obtenerStorageConSesion().getItem(this.roleKey);
-    return rol ? rol.trim() : null;
+    return rol ? rol.trim().toUpperCase() : null;
+  }
+
+  /** The role is only a frontend authorization hint; backend endpoints must
+   * continue validating permissions for sensitive operations. */
+  esAdmin(): boolean {
+    return this.getRol() === 'ADMIN';
   }
 
   private obtenerStorageConSesion(): Storage {
@@ -162,8 +184,17 @@ export class AuthService {
 
 
   private handleError(error: HttpErrorResponse) {
+    if (error instanceof Error) {
+      return throwError(() => error.message);
+    }
 
-    let mensaje = "Error desconocido";
+    const mensajes: Record<number, string> = {
+      0: 'No se pudo conectar con el backend. Verifique la red, CORS y la URL del servicio.',
+      401: 'Usuario o contraseña incorrectos.',
+      403: 'El usuario no tiene permisos para acceder.',
+      500: 'El backend presentó un error interno.'
+    };
+    let mensaje = mensajes[error.status] || 'No se pudo iniciar sesión.';
 
     if (error.error?.detail) {
       mensaje = error.error.detail;
