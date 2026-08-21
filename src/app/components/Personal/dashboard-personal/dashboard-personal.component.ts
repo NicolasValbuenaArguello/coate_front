@@ -40,7 +40,7 @@ interface ResumenCategoria {
 })
 export class DashboardPersonalComponent implements OnInit {
 
-  private readonly API = `${environment.api.personalBaseUrl}/personal/estadisticas`;
+  private readonly API = `${environment.apiUrl}/personal/estadisticas`;
   private readonly ORDEN_GRADOS = [
     'GR', 'MG', 'BG', 'CR', 'TC', 'MY', 'CT', 'TE', 'ST', 'SMC',
     'SM', 'SP', 'SV', 'SS', 'CP', 'CS', 'C3', 'SLP', 'SL18', 'SL12'

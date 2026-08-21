@@ -22,7 +22,7 @@ export interface ApiSubarea {
   providedIn: 'root'
 })
 export class AreasSubareasService {
-  private readonly api = environment.api.areasBaseUrl;
+  private readonly api = environment.apiUrl;
 
   constructor(private http: HttpClient) {}
 

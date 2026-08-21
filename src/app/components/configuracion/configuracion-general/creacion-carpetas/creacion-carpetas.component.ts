@@ -23,7 +23,7 @@ import {
 })
 export class CreacionCarpetasComponent implements OnInit {
   readonly form;
-  private readonly servidorArchivos = environment.api.filesBaseUrl.replace(/\/$/, '');
+  private readonly servidorArchivos = environment.filesUrl.replace(/\/$/, '');
   private readonly servidorArchivosOrigen = this.obtenerOrigenServidorArchivos();
 
   carpetas: CarpetaMatrizItem[] = [];
@@ -94,9 +94,9 @@ export class CreacionCarpetasComponent implements OnInit {
         this.carpetas = carpetas;
         this.arbol = this.construirArbolCompleto(carpetas, arbol, arbolFisico);
         console.group('CreacionCarpetasComponent.cargarEstructura');
-        console.log('carpetas backend 8004', carpetas);
-        console.log('arbol logico backend 8004', arbol);
-        console.log('arbol fisico backend 9000', arbolFisico);
+        console.log('carpetas backend unificado', carpetas);
+        console.log('arbol logico backend unificado', arbol);
+        console.log('arbol fisico backend archivos', arbolFisico);
         console.table(
           this.obtenerDocumentosDescargables(this.arbol).map((documento) => ({
             nombre: this.obtenerNombreDocumento(documento),
@@ -115,7 +115,7 @@ export class CreacionCarpetasComponent implements OnInit {
         this.arbol = [];
         this.errorCarga = this.obtenerMensajeError(
           error,
-          'No se pudo cargar la estructura documental del servidor 8004.'
+          'No se pudo cargar la estructura documental del backend unificado.'
         );
       }
     });
@@ -979,7 +979,7 @@ export class CreacionCarpetasComponent implements OnInit {
   }
 
   private obtenerOrigenServidorArchivos(): string {
-    const base = String(environment.api.filesBaseUrl || '').trim();
+    const base = String(environment.filesUrl || '').trim();
     if (!base.startsWith('http://') && !base.startsWith('https://')) {
       return '';
     }
@@ -992,7 +992,7 @@ export class CreacionCarpetasComponent implements OnInit {
   }
 
   private convertirUrlAbsolutaARutaProxy(url: string): string | null {
-    const base = String(environment.api.filesBaseUrl || '').trim();
+    const base = String(environment.filesUrl || '').trim();
     const usaProxyLocal = !base.startsWith('http://') && !base.startsWith('https://');
 
     if (!usaProxyLocal) {

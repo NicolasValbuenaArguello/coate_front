@@ -70,7 +70,7 @@ export class CrearUsuarioComponent implements OnInit {
   cargandoFotosPersonal = false;
   private seleccionPersonalVersion = 0;
 
-  servidorArchivos = environment.api.filesBaseUrl;
+  servidorArchivos = environment.filesUrl;
 
   constructor(
     private fb: FormBuilder,

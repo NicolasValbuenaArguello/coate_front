@@ -166,7 +166,7 @@ export interface PersonalNovedadDetalle extends PersonalNovedadResumen {
   providedIn: 'root'
 })
 export class PersonalNovedadesService {
-  private readonly api = environment.api.personalBaseUrl;
+  private readonly api = environment.apiUrl;
   private readonly personalNovedadesEndpoint = `${this.api}/personal`;
   private readonly personalRegistrosEndpoint = `${this.api}/personal/registros`;
   private readonly personalCarruselEndpoint = `${this.api}/personal/carrusel`;

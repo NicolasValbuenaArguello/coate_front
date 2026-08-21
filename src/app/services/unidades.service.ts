@@ -14,7 +14,7 @@ export interface ApiUnidad {
   providedIn: 'root'
 })
 export class UnidadesService {
-  private readonly api = environment.api.configuracionBaseUrl;
+  private readonly api = environment.apiUrl;
 
   constructor(private http: HttpClient) {}
 

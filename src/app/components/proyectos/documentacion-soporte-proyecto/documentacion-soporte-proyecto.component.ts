@@ -554,7 +554,7 @@ export class DocumentacionSoporteProyectoComponent implements OnInit, OnDestroy 
       return ruta;
     }
 
-    const base = environment.api.filesBaseUrl.replace(/\/$/, '');
+    const base = environment.filesUrl.replace(/\/$/, '');
     const rutaNormalizada = String(ruta || '').replace(/\\/g, '/').trim();
 
     if (rutaNormalizada.startsWith('/files/') || rutaNormalizada.startsWith('/files-matriz/') || rutaNormalizada.startsWith('/files-documentos/')) {

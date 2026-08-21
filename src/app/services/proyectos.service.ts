@@ -222,7 +222,7 @@ export interface TrlRegistroPayload {
   providedIn: 'root'
 })
 export class ProyectosService {
-  private readonly api = environment.api.proyectosBaseUrl;
+  private readonly api = environment.apiUrl;
 
   constructor(private http: HttpClient) {}
 

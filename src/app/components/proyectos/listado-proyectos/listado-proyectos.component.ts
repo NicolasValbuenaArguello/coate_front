@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, HostListener, OnInit } from '@angular/core';
+import { Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 
@@ -24,6 +24,12 @@ export class ListadoProyectosComponent implements OnInit {
   subareas: ApiSubarea[] = [];
   subareasFiltradas: ApiSubarea[] = [];
   menuAbiertoProyectoId: number | null = null;
+  menuAbiertoHaciaArriba = false;
+  menuPosicion = { top: 0, left: 0 };
+
+  @ViewChild('menuContextual') private menuContextual?: ElementRef<HTMLElement>;
+
+  private botonMenuActivo?: HTMLElement;
 
   cargando = false;
   error = '';
@@ -96,7 +102,15 @@ export class ListadoProyectosComponent implements OnInit {
 
   toggleMenuContextual(event: MouseEvent, proyectoId: number): void {
     event.stopPropagation();
-    this.menuAbiertoProyectoId = this.menuAbiertoProyectoId === proyectoId ? null : proyectoId;
+    if (this.menuAbiertoProyectoId === proyectoId) {
+      this.cerrarMenuContextual();
+      return;
+    }
+
+    this.menuAbiertoProyectoId = proyectoId;
+    this.botonMenuActivo = event.currentTarget as HTMLElement;
+    this.menuAbiertoHaciaArriba = false;
+    this.posicionarMenuContextual();
   }
 
   editarProyecto(event: MouseEvent, proyectoId: number): void {
@@ -125,7 +139,15 @@ export class ListadoProyectosComponent implements OnInit {
 
   @HostListener('document:click')
   cerrarMenusPorClickFuera(): void {
-    this.menuAbiertoProyectoId = null;
+    this.cerrarMenuContextual();
+  }
+
+  @HostListener('window:resize')
+  @HostListener('window:scroll')
+  reposicionarMenuContextual(): void {
+    if (this.menuAbiertoProyectoId !== null) {
+      this.posicionarMenuContextual();
+    }
   }
 
   formatearFecha(valor?: string | null): string {
@@ -144,7 +166,7 @@ export class ListadoProyectosComponent implements OnInit {
   private cargarProyectos(): void {
     this.cargando = true;
     this.error = '';
-    this.menuAbiertoProyectoId = null;
+    this.cerrarMenuContextual();
 
     this.proyectosService.listarProyectos(this.filtros).subscribe({
       next: (proyectos) => {
@@ -181,5 +203,47 @@ export class ListadoProyectosComponent implements OnInit {
     }
 
     return mensajeBase;
+  }
+
+  private cerrarMenuContextual(): void {
+    this.menuAbiertoProyectoId = null;
+    this.botonMenuActivo = undefined;
+    this.menuAbiertoHaciaArriba = false;
+  }
+
+  private posicionarMenuContextual(): void {
+    if (!this.botonMenuActivo) {
+      return;
+    }
+
+    requestAnimationFrame(() => {
+      const boton = this.botonMenuActivo;
+      const menu = this.menuContextual?.nativeElement;
+
+      if (!boton || !menu || this.menuAbiertoProyectoId === null) {
+        return;
+      }
+
+      const botonRect = boton.getBoundingClientRect();
+      const menuWidth = menu.offsetWidth;
+      const menuHeight = menu.offsetHeight;
+      const margen = 8;
+      const espacioInferior = window.innerHeight - botonRect.bottom - margen;
+      const espacioSuperior = botonRect.top - margen;
+      const abrirArriba = espacioInferior < menuHeight && espacioSuperior >= menuHeight;
+      const top = abrirArriba
+        ? botonRect.top - menuHeight - margen
+        : Math.min(botonRect.bottom + margen, window.innerHeight - menuHeight - margen);
+      const left = Math.min(
+        Math.max(margen, botonRect.right - menuWidth),
+        window.innerWidth - menuWidth - margen
+      );
+
+      this.menuAbiertoHaciaArriba = abrirArriba;
+      this.menuPosicion = {
+        top: Math.max(margen, top),
+        left: Math.max(margen, left)
+      };
+    });
   }
 }

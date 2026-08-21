@@ -20,7 +20,7 @@ export class UsuariosComponent implements OnInit {
   usuarioSeleccionado:any=null;
   usuarioEditar:any=null;
 
-  servidorArchivos = environment.api.filesBaseUrl;
+  servidorArchivos = environment.filesUrl;
 
   constructor(private usuariosService:UsuariosService, public  permisoService: PermisoService){}
 

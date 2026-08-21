@@ -99,17 +99,13 @@
                 type="button"
                 class="btn-menu-contextual"
                 (click)="toggleMenuContextual($event, proyecto.id)"
-                aria-label="Abrir menu de acciones"
+                [attr.aria-expanded]="menuAbiertoProyectoId === proyecto.id"
+                aria-haspopup="menu"
+                aria-label="Opciones del proyecto"
               >
                 ⋮
               </button>
 
-              <div class="menu-contextual" *ngIf="menuAbiertoProyectoId === proyecto.id">
-                <button type="button" (click)="editarProyecto($event, proyecto.id)">Editar informacion</button>
-                <button type="button" (click)="subirDocumentacionSoporte($event, proyecto.id)">Subir documentacion soporte</button>
-                <button type="button" (click)="abrirDiagramaGantt($event, proyecto.id)">Diagrama de Gantt</button>
-                <button type="button" (click)="abrirModuloTrl($event, proyecto.id)">TRL</button>
-              </div>
             </div>
           </td>
         </tr>
@@ -119,5 +115,20 @@
     <ng-template #sinResultados>
       <p class="estado">No se encontraron proyectos con los filtros actuales.</p>
     </ng-template>
+  </div>
+
+  <div
+    #menuContextual
+    class="menu-contextual"
+    *ngIf="menuAbiertoProyectoId !== null"
+    [style.top.px]="menuPosicion.top"
+    [style.left.px]="menuPosicion.left"
+    role="menu"
+    (click)="$event.stopPropagation()"
+  >
+    <button type="button" role="menuitem" (click)="editarProyecto($event, menuAbiertoProyectoId!)">Editar informacion</button>
+    <button type="button" role="menuitem" (click)="subirDocumentacionSoporte($event, menuAbiertoProyectoId!)">Subir documentacion soporte</button>
+    <button type="button" role="menuitem" (click)="abrirDiagramaGantt($event, menuAbiertoProyectoId!)">Diagrama de Gantt</button>
+    <button type="button" role="menuitem" (click)="abrirModuloTrl($event, menuAbiertoProyectoId!)">TRL</button>
   </div>
 </section>

@@ -8,8 +8,8 @@ import { environment } from '../../environments/environment';
 })
 export class UsuariosService {
 
-  private api = environment.api.usuariosBaseUrl;
-  private personalApi = environment.api.personalBaseUrl;
+  private api = environment.apiUrl;
+  private personalApi = environment.apiUrl;
 
   constructor(private http: HttpClient) {}
 

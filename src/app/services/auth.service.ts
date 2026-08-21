@@ -9,7 +9,7 @@ import { environment } from '../../environments/environment';
 })
 export class AuthService {
 
-  private readonly apiUrl = `${environment.api.authBaseUrl}/login`;
+  private readonly apiUrl = `${environment.apiUrl}/auth/login`;
   private readonly tokenKey = 'token';
   private readonly pagesKey = 'paginas';
   private readonly userKey = 'usuario';

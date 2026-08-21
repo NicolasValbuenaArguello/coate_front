@@ -89,8 +89,8 @@ interface ArchivoMatrizApi {
   providedIn: 'root'
 })
 export class CarpetasMatrizService {
-  private readonly api = environment.api.documentosBaseUrl;
-  private readonly archivosApi = environment.api.filesBaseUrl.replace(/\/files\/?$/, '');
+  private readonly api = environment.apiUrl;
+  private readonly archivosApi = environment.filesUrl.replace(/\/files\/?$/, '');
 
   constructor(private http: HttpClient) {}
 

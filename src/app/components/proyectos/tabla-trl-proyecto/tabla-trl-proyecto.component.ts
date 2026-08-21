@@ -66,7 +66,7 @@ export class TablaTrlProyectoComponent implements OnInit, OnDestroy {
   modalPreviewEsPdf = false;
 
   private previewObjectUrl: string | null = null;
-  private readonly servidorArchivos = environment.api.filesBaseUrl.replace(/\/$/, '');
+  private readonly servidorArchivos = environment.filesUrl.replace(/\/$/, '');
 
   constructor(
     private route: ActivatedRoute,

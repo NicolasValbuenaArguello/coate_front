@@ -128,16 +128,14 @@ td small {
 }
 
 .menu-contextual {
-  position: absolute;
-  top: 36px;
-  right: 0;
+  position: fixed;
   min-width: 180px;
   border: 1px solid #d2e7f3;
   border-radius: 10px;
   background: #fff;
   box-shadow: 0 10px 24px rgba(18, 56, 79, 0.16);
   padding: 6px;
-  z-index: 20;
+  z-index: 1050;
 }
 
 .menu-contextual button {
